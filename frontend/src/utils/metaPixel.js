@@ -2,10 +2,12 @@
  * metaPixel.js — Unified Meta Pixel (client) + CAPI relay for vybebd.store
  *
  * Features:
- *  - Async Pixel initialization with reliable ID resolution
- *  - SPA-safe PageView (fires once per pathname)
+ *  - Immediate lightweight fbq stub queue so early events never drop
+ *  - Deferred fbevents.js script injection (first interaction or 1500ms + idle)
+ *    so Meta Pixel never blocks initial main-thread hydration/LCP
+ *  - SPA-safe PageView (fires once per pathname) routed to /api/analytics/pageview
  *  - Unified trackEvent(eventName, eventData, options) generating a shared event_id
- *    for browser fbq(..., { eventID }) + POST /api/analytics/event deduplication
+ *    for browser fbq(..., { eventID }) + server CAPI deduplication
  *  - Reads _fbp / _fbc cookies (falls back to attribution.fbclid for _fbc)
  *  - Attaches persistent UTM/fbclid attribution to every server event
  */
@@ -34,6 +36,8 @@ const API_BASE = resolveApiBase();
 
 /* ─── Internal state ──────────────────────────────────────────────────────── */
 let _initialized = false;
+let _scriptInjected = false;
+let _scriptScheduled = false;
 let _lastPageViewPath = null;
 
 // Debounce / fired-once guards
@@ -48,10 +52,24 @@ export function generateEventId() {
   return `evt_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 }
 
-function sendServerAnalyticsEvent(body) {
+function getOrCreateSessionId() {
+  try {
+    const key = 'vybe_sid';
+    let sid = window.sessionStorage.getItem(key);
+    if (!sid) {
+      sid = `${Date.now()}-${Math.random().toString(36).substring(2, 12)}`;
+      window.sessionStorage.setItem(key, sid);
+    }
+    return sid;
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).substring(2, 12)}`;
+  }
+}
+
+function sendServerAnalytics(endpoint, body) {
   if (typeof fetch === 'undefined') return;
   try {
-    fetch(`${API_BASE}/analytics/event`, {
+    fetch(`${API_BASE}${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -63,10 +81,57 @@ function sendServerAnalyticsEvent(body) {
   }
 }
 
+function injectPixelScript() {
+  if (typeof document === 'undefined' || _scriptInjected) return;
+  _scriptInjected = true;
+  const t = document.createElement('script');
+  t.async = true;
+  t.src = 'https://connect.facebook.net/en_US/fbevents.js';
+  const s = document.getElementsByTagName('script')[0];
+  if (s && s.parentNode) {
+    s.parentNode.insertBefore(t, s);
+  } else {
+    document.head.appendChild(t);
+  }
+}
+
+function schedulePixelScriptLoad() {
+  if (typeof window === 'undefined' || _scriptScheduled || _scriptInjected) return;
+  _scriptScheduled = true;
+
+  let timerId = null;
+  let idleId = null;
+  const events = ['scroll', 'pointerdown', 'keydown', 'touchstart'];
+
+  const cleanup = () => {
+    events.forEach((ev) => window.removeEventListener(ev, triggerNow));
+    if (timerId !== null) clearTimeout(timerId);
+    if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+      window.cancelIdleCallback(idleId);
+    }
+  };
+
+  const triggerNow = () => {
+    cleanup();
+    injectPixelScript();
+  };
+
+  events.forEach((ev) => window.addEventListener(ev, triggerNow, { once: true, passive: true }));
+
+  timerId = setTimeout(() => {
+    timerId = null;
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(triggerNow, { timeout: 1000 });
+    } else {
+      triggerNow();
+    }
+  }, 1500);
+}
+
 /* ─── Init ────────────────────────────────────────────────────────────────── */
 /**
- * Injects the Meta Pixel base code asynchronously.
- * Safe to call multiple times — idempotent.
+ * Initializes the lightweight fbq stub queue immediately and defers
+ * loading fbevents.js off the critical rendering path.
  */
 export function initMetaPixel() {
   if (typeof window === 'undefined' || _initialized) return;
@@ -77,30 +142,20 @@ export function initMetaPixel() {
   _initialized = true;
 
   /* eslint-disable */
-  (function (f, b, e, v, n, t, s) {
-    if (f.fbq) return;
-    n = f.fbq = function () {
+  if (!window.fbq) {
+    const n = (window.fbq = function () {
       n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
-    };
-    if (!f._fbq) f._fbq = n;
+    });
+    if (!window._fbq) window._fbq = n;
     n.push = n;
-    n.loaded = !0;
+    n.loaded = true;
     n.version = '2.0';
     n.queue = [];
-    t = b.createElement(e);
-    t.async = !0;
-    t.src = v;
-    s = b.getElementsByTagName(e)[0];
-    s.parentNode.insertBefore(t, s);
-  })(
-    window,
-    document,
-    'script',
-    'https://connect.facebook.net/en_US/fbevents.js'
-  );
+  }
   /* eslint-enable */
 
   window.fbq('init', PIXEL_ID);
+  schedulePixelScriptLoad();
 }
 
 /* ─── Browser context helper ──────────────────────────────────────────────── */
@@ -138,11 +193,11 @@ export function getMetaBrowserContext() {
 /* ─── Unified event wrapper ───────────────────────────────────────────────── */
 /**
  * Fires a browser Meta Pixel event AND relays matching event_id + fbp/fbc +
- * attribution to POST /api/analytics/event for CAPI deduplication.
+ * attribution to the backend for CAPI deduplication.
  *
  * @param {string} eventName
  * @param {object} eventData
- * @param {object|string|null} optionsOrEventId - { eventId, skipServer, internalEvent } or legacy string eventId
+ * @param {object|string|null} optionsOrEventId - { eventId, skipServer, endpoint, internalEvent } or legacy string eventId
  */
 export function trackEvent(eventName, eventData = {}, optionsOrEventId = {}) {
   if (typeof window === 'undefined') return null;
@@ -165,14 +220,11 @@ export function trackEvent(eventName, eventData = {}, optionsOrEventId = {}) {
   if (!opts.skipServer) {
     const { fbp, fbc } = getMetaBrowserContext();
     const attribution = getAttribution();
-    let sessionId;
-    try {
-      sessionId = window.sessionStorage.getItem('vybe_sid') || undefined;
-    } catch {
-      sessionId = undefined;
-    }
+    const sessionId = getOrCreateSessionId();
+    const endpoint = opts.endpoint || '/analytics/event';
 
-    sendServerAnalyticsEvent({
+    sendServerAnalytics(endpoint, {
+      sessionId,
       event_id: eventId,
       event_name: eventName,
       event_source_url: window.location.href,
@@ -180,7 +232,6 @@ export function trackEvent(eventName, eventData = {}, optionsOrEventId = {}) {
       fbc,
       attribution,
       payload: eventData,
-      ...(sessionId ? { sessionId } : {}),
       ...(opts.internalEvent || {}),
     });
   }
@@ -193,7 +244,16 @@ export function trackPageView(pathname) {
   if (typeof window === 'undefined' || !PIXEL_ID) return;
   if (_lastPageViewPath === pathname) return;
   _lastPageViewPath = pathname;
-  trackEvent('PageView', {});
+  trackEvent('PageView', {}, {
+    endpoint: '/analytics/pageview',
+    internalEvent: {
+      url: window.location.href,
+      path: window.location.pathname + window.location.search,
+      title: document.title,
+      referrer: document.referrer,
+      duration: 0,
+    },
+  });
 }
 
 /* ─── Payload formatters ──────────────────────────────────────────────────── */

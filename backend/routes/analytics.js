@@ -37,17 +37,86 @@ router.post('/session', async (req, res) => {
   res.json({ success: true });
 });
 
+function sanitizeAttribution(attribution) {
+  if (!attribution || typeof attribution !== 'object') return undefined;
+  return {
+    utm_source: String(attribution.utm_source || '').slice(0, 120),
+    utm_medium: String(attribution.utm_medium || '').slice(0, 120),
+    utm_campaign: String(attribution.utm_campaign || '').slice(0, 120),
+    utm_content: String(attribution.utm_content || '').slice(0, 120),
+    utm_term: String(attribution.utm_term || '').slice(0, 120),
+    fbclid: String(attribution.fbclid || '').slice(0, 200),
+    landingPage: String(attribution.landingPage || '').slice(0, 300),
+    referrer: String(attribution.referrer || '').slice(0, 300),
+  };
+}
+
+function forwardMetaCapi(req, { eventName, eventId, eventSourceUrl, fbp, fbc, customData, attribution }) {
+  const clientIp =
+    req.headers['x-forwarded-for']?.split(',')[0].trim() ||
+    req.ip ||
+    req.socket?.remoteAddress ||
+    '';
+  const userAgent = req.headers['user-agent'] || '';
+
+  const mergedCustomData = {
+    ...(customData || {}),
+    ...(attribution?.utm_source ? { utm_source: attribution.utm_source } : {}),
+    ...(attribution?.utm_medium ? { utm_medium: attribution.utm_medium } : {}),
+    ...(attribution?.utm_campaign ? { utm_campaign: attribution.utm_campaign } : {}),
+  };
+
+  sendCapiEvent(eventName, {
+    eventId: eventId || undefined,
+    eventSourceUrl: eventSourceUrl || 'https://vybebd.store',
+    userData: {
+      client_ip_address: clientIp,
+      client_user_agent: userAgent,
+      ...(fbp ? { fbp: String(fbp).trim() } : {}),
+      ...(fbc ? { fbc: String(fbc).trim() } : {}),
+      country: [sha256('bd')],
+    },
+    customData: mergedCustomData,
+  }).catch(() => {});
+}
+
 /**
  * POST /api/analytics/pageview
- * Track a page view. Frontend calls this on every route change.
+ * Track a page view and optionally relay PageView CAPI event for deduplication.
  */
 router.post('/pageview', async (req, res) => {
-  const { sessionId, userId, url, path, title, referrer, duration } = req.body;
+  const {
+    sessionId,
+    userId,
+    url,
+    path,
+    title,
+    referrer,
+    duration,
+    event_id,
+    event_name,
+    fbp,
+    fbc,
+    attribution,
+    payload,
+  } = req.body || {};
   const sid = sanitizeSessionId(sessionId);
   if (!sid || !url) return res.status(400).json({ success: false, message: 'sessionId and url required' });
 
   // Fire and forget
   recordPageView(sid, { userId, url, path, title, referrer, duration }, req).catch(() => {});
+
+  if (event_id) {
+    forwardMetaCapi(req, {
+      eventName: event_name || 'PageView',
+      eventId: event_id,
+      eventSourceUrl: url,
+      fbp,
+      fbc,
+      customData: payload,
+      attribution: sanitizeAttribution(attribution),
+    });
+  }
 
   res.json({ success: true });
 });
@@ -89,16 +158,7 @@ router.post('/event', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid event' });
   }
 
-  const sanitizedAttribution = attribution && typeof attribution === 'object' ? {
-    utm_source: String(attribution.utm_source || '').slice(0, 120),
-    utm_medium: String(attribution.utm_medium || '').slice(0, 120),
-    utm_campaign: String(attribution.utm_campaign || '').slice(0, 120),
-    utm_content: String(attribution.utm_content || '').slice(0, 120),
-    utm_term: String(attribution.utm_term || '').slice(0, 120),
-    fbclid: String(attribution.fbclid || '').slice(0, 200),
-    landingPage: String(attribution.landingPage || '').slice(0, 300),
-    referrer: String(attribution.referrer || '').slice(0, 300),
-  } : undefined;
+  const sanitizedAttribution = sanitizeAttribution(attribution);
 
   if (hasValidInternal) {
     ProductEvent.create({
@@ -117,32 +177,15 @@ router.post('/event', async (req, res) => {
   }
 
   if (hasValidMeta) {
-    const clientIp =
-      req.headers['x-forwarded-for']?.split(',')[0].trim() ||
-      req.ip ||
-      req.socket?.remoteAddress ||
-      '';
-    const userAgent = req.headers['user-agent'] || '';
-
-    const mergedCustomData = {
-      ...(payload || custom_data || {}),
-      ...(sanitizedAttribution?.utm_source ? { utm_source: sanitizedAttribution.utm_source } : {}),
-      ...(sanitizedAttribution?.utm_medium ? { utm_medium: sanitizedAttribution.utm_medium } : {}),
-      ...(sanitizedAttribution?.utm_campaign ? { utm_campaign: sanitizedAttribution.utm_campaign } : {}),
-    };
-
-    sendCapiEvent(event_name, {
-      eventId: event_id || undefined,
-      eventSourceUrl: event_source_url || 'https://vybebd.store',
-      userData: {
-        client_ip_address: clientIp,
-        client_user_agent: userAgent,
-        ...(fbp ? { fbp: String(fbp).trim() } : {}),
-        ...(fbc ? { fbc: String(fbc).trim() } : {}),
-        country: [sha256('bd')],
-      },
-      customData: mergedCustomData,
-    }).catch(() => {});
+    forwardMetaCapi(req, {
+      eventName: event_name,
+      eventId: event_id,
+      eventSourceUrl: event_source_url,
+      fbp,
+      fbc,
+      customData: payload || custom_data,
+      attribution: sanitizedAttribution,
+    });
   }
 
   return res.json({ success: true });

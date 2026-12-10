@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   FiArrowRight,
   FiChevronLeft,
@@ -324,7 +323,7 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
               {/* Subtitle */}
               <p
                 className={`text-xs sm:text-base lg:text-lg mb-5 sm:mb-7 max-w-xl leading-relaxed line-clamp-2 sm:line-clamp-none transition-colors duration-300 ${
-                  isDark ? 'text-white/70' : 'text-gray-600'
+                  isDark ? 'text-white/85' : 'text-gray-700'
                 }`}
               >
                 {slide.subtitle}
@@ -346,12 +345,12 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                         onClick={() => {
                           if (!isSwiping.current) setActiveWobblerIndex(idx);
                         }}
-                        className={`px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
+                        className={`min-h-[44px] px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
                           isSelected
                             ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-gray-950 shadow-md font-bold'
                             : isDark
-                            ? 'text-white/70 hover:text-white'
-                            : 'text-gray-700 hover:text-gray-950'
+                            ? 'text-white/80 hover:text-white'
+                            : 'text-gray-800 hover:text-gray-950'
                         }`}
                       >
                         <span>{model.badge}</span>
@@ -369,7 +368,7 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                   onClick={(e) => {
                     if (isSwiping.current) e.preventDefault();
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-5 sm:px-8 py-2.5 sm:py-3.5 rounded-full font-semibold text-xs sm:text-base transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] shadow-md cursor-pointer ${
+                  className={`inline-flex items-center justify-center min-h-[44px] gap-1.5 sm:gap-2 px-5 sm:px-8 py-2.5 sm:py-3.5 rounded-full font-semibold text-xs sm:text-base transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] shadow-md cursor-pointer ${
                     slide.isSpecial
                       ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-gray-950 font-bold shadow-amber-500/30 hover:shadow-amber-500/50'
                       : isDark
@@ -387,10 +386,10 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                     onClick={(e) => {
                       if (isSwiping.current) e.preventDefault();
                     }}
-                    className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-full font-medium text-xs sm:text-base border backdrop-blur-md transition-all duration-200 cursor-pointer ${
+                    className={`inline-flex items-center justify-center min-h-[44px] gap-1.5 sm:gap-2 px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-full font-medium text-xs sm:text-base border backdrop-blur-md transition-all duration-200 cursor-pointer ${
                       isDark
-                        ? 'text-white/90 bg-white/5 hover:bg-white/10 border-white/15 hover:border-white/30'
-                        : 'text-gray-800 bg-white/80 hover:bg-white border-gray-300 hover:border-gray-400 shadow-sm'
+                        ? 'text-white/95 bg-white/5 hover:bg-white/10 border-white/15 hover:border-white/30'
+                        : 'text-gray-900 bg-white/90 hover:bg-white border-gray-300 hover:border-gray-400 shadow-sm'
                     }`}
                   >
                     {slide.isSpecial && <FiZap className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-amber-500" />}
@@ -402,7 +401,7 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
               {/* Minimal Trust Strip (Delivery within 2 to 5 days, no wood specs, no ratings) */}
               <div
                 className={`mt-6 sm:mt-10 pt-4 sm:pt-6 border-t flex flex-wrap items-center gap-3.5 sm:gap-6 text-[11px] sm:text-xs font-medium transition-colors duration-300 ${
-                  isDark ? 'border-white/10 text-white/60' : 'border-gray-200 text-gray-600'
+                  isDark ? 'border-white/15 text-white/80' : 'border-gray-200 text-gray-700'
                 }`}
               >
                 <div className="flex items-center gap-1.5">
@@ -472,7 +471,7 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                                 height="560"
                                 loading={s.id === 'anime' ? 'eager' : 'lazy'}
                                 fetchpriority={s.id === 'anime' ? 'high' : undefined}
-                                decoding="async"
+                                decoding={s.id === 'anime' ? 'sync' : 'async'}
                                 className="w-full h-full object-cover object-center"
                               />
                             </div>
@@ -491,7 +490,7 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                             <p className="text-[9px] sm:text-[11px] font-bold tracking-wide truncate">
                               {slide.frameTitle}
                             </p>
-                            <p className="text-[8px] sm:text-[9px] text-white/70 truncate">
+                            <p className="text-[8px] sm:text-[9px] text-white/85 truncate">
                               {slide.frameSub}
                             </p>
                           </div>
@@ -518,20 +517,9 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                   {/* Frameless Kinetic Card */}
                   <div className="relative w-full h-full rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-amber-400/40 bg-gradient-to-b from-amber-500/10 via-black/40 to-black/80 backdrop-blur-xl shadow-2xl shadow-amber-500/20 p-2 sm:p-3 flex flex-col justify-between">
                     
-                    {/* Living Kinetic Motion Visual (Gentle Pendulum Sway) */}
+                    {/* Living Kinetic Motion Visual (CSS GPU Pendulum Sway only when active) */}
                     <div className="relative w-full flex-1 rounded-xl sm:rounded-2xl overflow-hidden bg-stone-900/60 flex items-center justify-center">
-                      <motion.div
-                        animate={{
-                          rotate: [-2, 2, -2],
-                          y: [-2, 2, -2],
-                        }}
-                        transition={{
-                          duration: 3.5,
-                          repeat: Infinity,
-                          ease: 'easeInOut',
-                        }}
-                        className="w-full h-full"
-                      >
+                      <div className={`w-full h-full ${slide.isSpecial ? 'vybe-wobble-sway' : ''}`}>
                         <img
                           src={activeWobbler.image}
                           alt={activeWobbler.name}
@@ -541,7 +529,7 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                           decoding="async"
                           className="w-full h-full object-cover object-center"
                         />
-                      </motion.div>
+                      </div>
 
                       {/* Natural Sunlight Pill Badge */}
                       <div className="absolute top-2.5 left-2.5 bg-black/65 backdrop-blur-md border border-amber-300/40 rounded-full px-2.5 py-0.5 flex items-center gap-1.5 text-[9px] sm:text-[10px] text-yellow-300 font-bold shadow-md">
@@ -602,24 +590,24 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
         <FiChevronRight className="w-5 h-5" />
       </button>
 
-      {/* Modern Control Bar: Dots + Pause/Play */}
+      {/* Modern Control Bar: Dots + Pause/Play (44x44 accessible tap targets) */}
       <div
-        className={`absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-full border backdrop-blur-xl shadow-lg transition-colors duration-300 ${
-          isDark ? 'bg-black/50 border-white/10 text-white' : 'bg-white/80 border-black/10 text-gray-900 shadow-md'
+        className={`absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border backdrop-blur-xl shadow-lg transition-colors duration-300 ${
+          isDark ? 'bg-black/60 border-white/15 text-white' : 'bg-white/90 border-black/15 text-gray-900 shadow-md'
         }`}
       >
         <button
           onClick={() => setIsPaused((v) => !v)}
-          className={`p-1 sm:p-1.5 rounded-full transition-colors cursor-pointer ${
-            isDark ? 'text-white/70 hover:text-white hover:bg-white/10' : 'text-gray-600 hover:text-gray-950 hover:bg-black/5'
+          className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full transition-colors cursor-pointer ${
+            isDark ? 'text-white/85 hover:text-white hover:bg-white/10' : 'text-gray-700 hover:text-gray-950 hover:bg-black/5'
           }`}
           aria-label={isPaused ? 'Resume autoplay' : 'Pause autoplay'}
           title={isPaused ? 'Resume' : 'Pause'}
         >
-          {isPaused ? <FiPlay className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <FiPause className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
+          {isPaused ? <FiPlay className="w-3.5 h-3.5" /> : <FiPause className="w-3.5 h-3.5" />}
         </button>
 
-        <div className={`h-2.5 sm:h-3 w-px mx-0.5 ${isDark ? 'bg-white/15' : 'bg-black/15'}`} />
+        <div className={`h-3 w-px mx-0.5 ${isDark ? 'bg-white/20' : 'bg-black/20'}`} />
 
         {slides.map((s, index) => {
           const isActive = index === currentSlide;
@@ -627,17 +615,22 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
             <button
               key={s.id}
               onClick={() => goToSlide(index)}
-              className={`h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                isActive
-                  ? isDark
-                    ? 'w-5 sm:w-7 bg-white shadow-sm'
-                    : 'w-5 sm:w-7 bg-gray-950 shadow-sm'
-                  : isDark
-                  ? 'w-1.5 sm:w-2 bg-white/30 hover:bg-white/50'
-                  : 'w-1.5 sm:w-2 bg-black/20 hover:bg-black/40'
-              }`}
-              aria-label={`Go to slide ${index + 1}`}
-            />
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full cursor-pointer"
+              aria-label={`Go to slide ${index + 1}: ${s.category}`}
+              aria-current={isActive ? 'true' : undefined}
+            >
+              <span
+                className={`block h-2 rounded-full transition-all duration-300 ${
+                  isActive
+                    ? isDark
+                      ? 'w-6 bg-white shadow-sm'
+                      : 'w-6 bg-gray-950 shadow-sm'
+                    : isDark
+                    ? 'w-2 bg-white/45 hover:bg-white/70'
+                    : 'w-2 bg-black/35 hover:bg-black/60'
+                }`}
+              />
+            </button>
           );
         })}
       </div>

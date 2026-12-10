@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { FiInstagram } from 'react-icons/fi';
 import { FaFacebook } from 'react-icons/fa';
 
@@ -68,23 +68,25 @@ export default function InstagramFeed({ darkMode = false }) {
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
+          viewport={{ once: true, amount: 'some' }}
           className="text-center mb-8"
         >
           <h2 className={`text-2xl sm:text-3xl font-bold mb-2 ${
             darkMode ? 'text-white' : 'text-gray-900'
           }`}>
-            Follow Us on <span className="text-pink-500">Instagram</span> & <span className="text-blue-600">Facebook</span>
+            Follow Us on <span className={darkMode ? 'text-pink-400' : 'text-pink-700'}>Instagram</span> & <span className={darkMode ? 'text-blue-400' : 'text-blue-700'}>Facebook</span>
           </h2>
           <div className="flex items-center justify-center gap-6 mt-3">
             <a
               href="https://www.instagram.com/vybe.bd/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-pink-500 font-medium hover:text-pink-600 transition"
+              className={`inline-flex items-center min-h-[44px] px-2 gap-2 font-medium transition ${
+                darkMode ? 'text-pink-300 hover:text-pink-200' : 'text-pink-700 hover:text-pink-800'
+              }`}
             >
               <FiInstagram className="w-5 h-5" />
               @vybe.bd
@@ -93,23 +95,25 @@ export default function InstagramFeed({ darkMode = false }) {
               href="https://www.facebook.com/vybe.bd911/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-blue-600 font-medium hover:text-blue-700 transition"
+              className={`inline-flex items-center min-h-[44px] px-2 gap-2 font-medium transition ${
+                darkMode ? 'text-blue-300 hover:text-blue-200' : 'text-blue-700 hover:text-blue-800'
+              }`}
             >
               <FaFacebook className="w-5 h-5" />
               vybe.bd911
             </a>
           </div>
-        </motion.div>
+        </m.div>
 
         {/* Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {socialPosts.map((post, index) => (
-            <motion.div
+            <m.div
               key={post.id}
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, scale: 0.95 }}
               whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ delay: index * 0.1 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ delay: Math.min(index * 0.06, 0.24) }}
               className={`group relative rounded-xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden ${
                 darkMode 
                   ? 'bg-moon-midnight/50 border border-moon-gold/20' 
@@ -150,7 +154,7 @@ export default function InstagramFeed({ darkMode = false }) {
                   <span className="text-sm font-medium">View on Facebook</span>
                 </div>
               </a>
-            </motion.div>
+            </m.div>
           ))}
         </div>
       </div>

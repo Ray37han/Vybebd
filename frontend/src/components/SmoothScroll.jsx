@@ -7,9 +7,10 @@ export default function SmoothScroll({ children }) {
   const lenisRef = useRef(null);
 
   useEffect(() => {
-    // Respect user prefers-reduced-motion
+    // Respect user prefers-reduced-motion and skip Lenis rAF loop on mobile/touch viewports
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
+    const isTouchOrMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+    if (prefersReducedMotion || isTouchOrMobile) return;
 
     // Social-Feed Physics Engine (Instagram / Pinterest / Facebook kinetic inertia)
     const lenis = new Lenis({

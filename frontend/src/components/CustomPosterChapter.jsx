@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { FiUploadCloud, FiSliders, FiPackage, FiArrowRight, FiCheck } from 'react-icons/fi';
 import geminiImg from './images/gemini.webp';
 
@@ -36,11 +36,11 @@ export default function CustomPosterChapter({ darkMode = true }) {
           
           {/* Left Column: Visual Mockup */}
           <div className="lg:col-span-6 order-2 lg:order-1">
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.5 }}
               className="relative"
             >
               {/* Subtle ambient glow */}
@@ -80,21 +80,23 @@ export default function CustomPosterChapter({ darkMode = true }) {
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     <span className="font-semibold">300 GSM Archival Pigment Matte</span>
                   </div>
-                  <span className="font-bold text-purple-500">Custom Made in BD</span>
+                  <span className="font-bold text-purple-600 dark:text-purple-300">Custom Made in BD</span>
                 </div>
               </div>
-            </motion.div>
+            </m.div>
           </div>
 
           {/* Right Column: Editorial & Steps */}
           <div className="lg:col-span-6 order-1 lg:order-2">
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, amount: 'some' }}
               transition={{ duration: 0.5 }}
             >
-              <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase mb-4 bg-purple-500/10 text-purple-400 border border-purple-500/20">
+              <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase mb-4 bg-purple-500/10 border border-purple-500/20 ${
+                darkMode ? 'text-purple-300' : 'text-purple-700'
+              }`}>
                 Chapter 02 · Made For You
               </span>
 
@@ -111,7 +113,7 @@ export default function CustomPosterChapter({ darkMode = true }) {
 
               <p
                 className={`text-base sm:text-lg mb-8 leading-relaxed ${
-                  darkMode ? 'text-white/70' : 'text-gray-600'
+                  darkMode ? 'text-white/80' : 'text-gray-700'
                 }`}
               >
                 Can't find your exact aesthetic? Upload any image, fan art, or memory. We print with archival inks on heavy 300 GSM matte stock and build a museum-grade frame to match.
@@ -130,14 +132,14 @@ export default function CustomPosterChapter({ darkMode = true }) {
                           : 'bg-white border-gray-200 hover:border-purple-400 shadow-sm'
                       }`}
                     >
-                      <div className="p-2 rounded-lg bg-purple-500/10 text-purple-400 mt-0.5">
+                      <div className={`p-2 rounded-lg bg-purple-500/10 mt-0.5 ${darkMode ? 'text-purple-300' : 'text-purple-700'}`}>
                         <Icon className="w-5 h-5" />
                       </div>
                       <div>
                         <h3 className={`text-sm sm:text-base font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                           {step.title}
                         </h3>
-                        <p className={`text-xs sm:text-sm mt-0.5 ${darkMode ? 'text-white/60' : 'text-gray-600'}`}>
+                        <p className={`text-xs sm:text-sm mt-0.5 ${darkMode ? 'text-white/80' : 'text-gray-700'}`}>
                           {step.desc}
                         </p>
                       </div>
@@ -154,7 +156,7 @@ export default function CustomPosterChapter({ darkMode = true }) {
                 <span>Create Custom Poster</span>
                 <FiArrowRight className="w-4 h-4" />
               </Link>
-            </motion.div>
+            </m.div>
           </div>
 
         </div>

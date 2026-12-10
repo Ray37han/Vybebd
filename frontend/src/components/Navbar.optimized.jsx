@@ -245,7 +245,7 @@ export default function NavbarOptimized() {
         <div className="flex items-center justify-between h-[52px] md:h-[60px]">
 
           {/* ── Logo ── */}
-          <Link to="/" className="flex-shrink-0 select-none" aria-label="VYBE home">
+          <Link to="/" className="flex-shrink-0 select-none min-h-[44px] inline-flex items-center" aria-label="VYBE home">
             <span
               className="font-heading font-black text-[1.65rem] tracking-tight leading-none"
               style={{ letterSpacing: '-0.02em' }}
@@ -277,17 +277,14 @@ export default function NavbarOptimized() {
                 />
               </button>
 
-              {/* ── Mega dropdown ── */}
+              {/* ── Mega dropdown (mounted only when open) ── */}
+              {shopOpen && (
               <div
                 className={`
                   absolute top-full left-1/2 -translate-x-1/2 mt-[13px]
                   w-[720px] rounded-2xl overflow-hidden
                   border transition-all duration-[220ms] ease-out origin-top
                   shadow-[0_24px_64px_rgba(0,0,0,0.32)]
-                  ${shopOpen
-                    ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-                    : 'opacity-0 scale-[0.97] -translate-y-2 pointer-events-none'
-                  }
                   ${dk
                     ? 'bg-[#111117] border-white/[0.1]'
                     : 'bg-[#FAFAFA] border-black/[0.08]'
@@ -460,6 +457,7 @@ export default function NavbarOptimized() {
                   </div>
                 </div>
               </div>
+              )}
             </div>
 
             <NavItem to="/products"      dk={dk}>All Posters</NavItem>
@@ -494,11 +492,11 @@ export default function NavbarOptimized() {
                   placeholder="Search VYBE…"
                   aria-label="Search products"
                   aria-autocomplete="list"
-                  className="bg-transparent outline-none w-32 lg:w-44 placeholder:opacity-40"
+                  className={`bg-transparent outline-none w-32 lg:w-44 ${dk ? 'placeholder:text-white/55' : 'placeholder:text-gray-600'}`}
                 />
                 {searchQuery && (
-                  <button onClick={() => { setSearchQuery(''); setSuggestions([]); setShowSuggestions(false); }} aria-label="Clear">
-                    <FiX className="w-3.5 h-3.5 opacity-40 hover:opacity-80 transition-opacity" />
+                  <button onClick={() => { setSearchQuery(''); setSuggestions([]); setShowSuggestions(false); }} aria-label="Clear search" className="min-w-[28px] min-h-[28px] flex items-center justify-center">
+                    <FiX className="w-3.5 h-3.5 opacity-70 hover:opacity-100 transition-opacity" />
                   </button>
                 )}
               </div>
@@ -564,15 +562,14 @@ export default function NavbarOptimized() {
                     <FiUser className="w-[18px] h-[18px]" />
                   </button>
 
+                  {userMenuOpen && (
                   <div className={`
                     absolute right-0 mt-2 w-52 rounded-2xl shadow-2xl border overflow-hidden
-                    transition-all duration-150 ease-out origin-top-right
-                    ${userMenuOpen ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-95 pointer-events-none'}
                     ${dk ? 'bg-[#111117] border-white/[0.08]' : 'bg-white border-black/[0.08]'}
                   `}>
                     <div className={`px-4 py-3.5 border-b ${dk ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
                       <p className={`text-[13px] font-semibold ${dk ? 'text-white' : 'text-[#0B0B10]'}`}>{user?.name || 'Account'}</p>
-                      <p className={`text-[11px] truncate mt-0.5 ${dk ? 'text-[#6B6B7A]' : 'text-[#86868B]'}`}>{user?.email}</p>
+                      <p className={`text-[11px] truncate mt-0.5 ${dk ? 'text-[#A1A1B5]' : 'text-[#4B5563]'}`}>{user?.email}</p>
                     </div>
                     <div className="py-1.5">
                       <DropdownItem to="/account" onClick={() => setUserMenuOpen(false)} dk={dk} icon={<FiUser />}>My Account</DropdownItem>
@@ -589,11 +586,12 @@ export default function NavbarOptimized() {
                       </button>
                     </div>
                   </div>
+                  )}
                 </>
               ) : (
                 <Link
                   to="/login"
-                  className="px-4 py-2 rounded-full text-[13px] font-semibold bg-[#8B5CF6] text-white hover:bg-[#7C3AED] transition-colors"
+                  className="inline-flex items-center min-h-[44px] px-4 py-2 rounded-full text-[13px] font-semibold bg-[#7C3AED] text-white hover:bg-[#6D28D9] transition-colors"
                 >
                   Sign In
                 </Link>
@@ -615,7 +613,7 @@ export default function NavbarOptimized() {
             <Link
               to="/cart"
               aria-label={`Cart${itemCount > 0 ? `, ${itemCount} items` : ''}`}
-              className={`relative p-2.5 rounded-full transition-colors ${dk ? 'text-[#B0ACBE] hover:text-white' : 'text-[#424245]'}`}
+              className={`relative min-w-[44px] min-h-[44px] flex items-center justify-center p-2.5 rounded-full transition-colors ${dk ? 'text-[#C4C0D2] hover:text-white' : 'text-[#374151]'}`}
             >
               <FiShoppingCart className="w-5 h-5" />
               {itemCount > 0 && (
@@ -642,17 +640,17 @@ export default function NavbarOptimized() {
         </div>
       </div>
 
-      {/* ── Mobile menu ── */}
+      {/* ── Mobile menu (mounted only when open — prevents aria-hidden-focus) ── */}
+      {mobileOpen && (
       <div
-        className={`md:hidden overflow-hidden transition-all duration-300 ease-out ${
-          mobileOpen ? 'max-h-[100vh] opacity-100' : 'max-h-0 opacity-0'
-        } ${dk ? 'bg-[#0B0B10] border-t border-white/[0.06]' : 'bg-white border-t border-black/[0.06]'}`}
-        aria-hidden={!mobileOpen}
+        className={`md:hidden overflow-y-auto max-h-[85vh] ${
+          dk ? 'bg-[#0B0B10] border-t border-white/[0.06]' : 'bg-white border-t border-black/[0.06]'
+        }`}
       >
         <div className="px-5 py-5 space-y-0.5">
           {/* Mobile search */}
           <div className="relative mb-5">
-            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 opacity-35 pointer-events-none" />
+            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 opacity-50 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
@@ -662,8 +660,8 @@ export default function NavbarOptimized() {
               aria-label="Search"
               className={`w-full pl-10 pr-4 py-3 min-h-[48px] rounded-xl text-[14px] outline-none border transition-colors ${
                 dk
-                  ? 'bg-white/[0.06] border-white/[0.1] text-white placeholder:text-white/30'
-                  : 'bg-black/[0.04] border-black/[0.08] text-[#0B0B10] placeholder:text-black/30'
+                  ? 'bg-white/[0.06] border-white/[0.1] text-white placeholder:text-white/55'
+                  : 'bg-black/[0.04] border-black/[0.08] text-[#0B0B10] placeholder:text-gray-600'
               }`}
             />
           </div>
@@ -758,7 +756,7 @@ export default function NavbarOptimized() {
               </>
             ) : (
               <Link to="/login" onClick={() => setMobileOpen(false)}
-                className="block w-full text-center py-3.5 rounded-xl bg-[#8B5CF6] text-white font-semibold text-[15px] hover:bg-[#7C3AED] transition-colors"
+                className="block w-full text-center py-3.5 rounded-xl bg-[#7C3AED] text-white font-semibold text-[15px] hover:bg-[#6D28D9] transition-colors"
               >
                 Sign In
               </Link>
@@ -769,7 +767,7 @@ export default function NavbarOptimized() {
           <div className={`pt-3 mt-2 border-t ${dk ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
             <button
               onClick={toggleTheme}
-              className={`flex items-center gap-2.5 py-3 min-h-[48px] text-[14px] transition-colors ${dk ? 'text-[#B0ACBE] hover:text-white' : 'text-[#424245] hover:text-[#0B0B10]'}`}
+              className={`flex items-center gap-2.5 py-3 min-h-[48px] text-[14px] transition-colors ${dk ? 'text-[#C4C0D2] hover:text-white' : 'text-[#374151] hover:text-[#0B0B10]'}`}
             >
               {dk ? <FiSun className="w-4 h-4" /> : <FiMoon className="w-4 h-4" />}
               {dk ? 'Light Mode' : 'Dark Mode'}
@@ -777,6 +775,7 @@ export default function NavbarOptimized() {
           </div>
         </div>
       </div>
+      )}
     </header>
   );
 }

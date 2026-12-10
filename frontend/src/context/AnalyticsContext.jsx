@@ -12,7 +12,6 @@
 
 import { createContext, useContext, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { io } from 'socket.io-client';
 import { useAuthStore } from '../store/index';
 import { getAttribution } from '../utils/attribution';
 
@@ -74,47 +73,75 @@ export function AnalyticsProvider({ children }) {
   const pageEntryTime = useRef(Date.now());
   const prevPath = useRef(null);
 
-  // ── Socket.IO connection ─────────────────────────────────────────────────────
+  // ── Socket.IO connection (deferred off critical path) ───────────────────────
   useEffect(() => {
-    const socket = io(SOCKET_URL, {
-      query: { sessionId: sessionId.current },
-      // Start with polling (reliable through Render/Railway proxy), then upgrade to websocket
-      transports: ['polling', 'websocket'],
-      upgrade: true,
-      reconnectionDelay: 2000,
-      reconnectionDelayMax: 10000,
-      reconnectionAttempts: Infinity,
-      timeout: 20000,
-      autoConnect: true,
-    });
+    let cancelled = false;
+    let heartbeat = null;
+    let idleId = null;
 
-    socketRef.current = socket;
+    const connectSocket = async () => {
+      try {
+        const { io } = await import('socket.io-client');
+        if (cancelled) return;
+        const socket = io(SOCKET_URL, {
+          query: { sessionId: sessionId.current },
+          transports: ['polling', 'websocket'],
+          upgrade: true,
+          reconnectionDelay: 2000,
+          reconnectionDelayMax: 10000,
+          reconnectionAttempts: Infinity,
+          timeout: 20000,
+          autoConnect: true,
+        });
 
-    // Send periodic heartbeats every 30 s to keep active status current
-    const heartbeat = setInterval(() => {
-      socket.emit('heartbeat');
-    }, 30_000);
+        socketRef.current = socket;
+        heartbeat = setInterval(() => {
+          socket.emit('heartbeat');
+        }, 30_000);
+      } catch {
+        // Non-fatal: visitor counting is optional
+      }
+    };
+
+    const timer = setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(connectSocket, { timeout: 2000 });
+      } else {
+        connectSocket();
+      }
+    }, 2000);
 
     return () => {
-      clearInterval(heartbeat);
-      socket.disconnect();
+      cancelled = true;
+      clearTimeout(timer);
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (heartbeat) clearInterval(heartbeat);
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
     };
   }, []); // only once on mount
 
-  // ── Session registration ─────────────────────────────────────────────────────
+  // ── Session registration (deferred slightly to prioritize first paint) ───────
   useEffect(() => {
-    fireAndForget(`${API_BASE}/analytics/session`, {
-      sessionId: sessionId.current,
-      userId: user?._id || null,
-    });
+    const t = setTimeout(() => {
+      fireAndForget(`${API_BASE}/analytics/session`, {
+        sessionId: sessionId.current,
+        userId: user?._id || null,
+      });
+    }, 1000);
+    return () => clearTimeout(t);
   }, [user?._id]);
 
-  // ── Page view tracking ───────────────────────────────────────────────────────
+  // ── Page duration tracking on route change (PageView fired by metaPixel.js) ─
   useEffect(() => {
     const currentPath = location.pathname + location.search;
 
-    // Record duration spent on the previous page before tracking new one
-    if (prevPath.current !== null) {
+    // Record duration spent on the previous page before switching
+    if (prevPath.current !== null && prevPath.current !== currentPath) {
       const duration = Math.round((Date.now() - pageEntryTime.current) / 1000);
       fireAndForget(`${API_BASE}/analytics/pageview`, {
         sessionId: sessionId.current,
@@ -129,17 +156,6 @@ export function AnalyticsProvider({ children }) {
 
     pageEntryTime.current = Date.now();
     prevPath.current = currentPath;
-
-    // Track the new page immediately with 0 duration (duration updated on next navigation)
-    fireAndForget(`${API_BASE}/analytics/pageview`, {
-      sessionId: sessionId.current,
-      userId: user?._id || null,
-      url: window.location.href,
-      path: currentPath,
-      title: document.title,
-      referrer: document.referrer,
-      duration: 0,
-    });
   }, [location.pathname, location.search]);
 
   // ── Product event tracker (exposed via context) ──────────────────────────────

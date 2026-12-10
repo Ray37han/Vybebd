@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { FiSun, FiZap, FiArrowRight, FiCheck } from 'react-icons/fi';
 import solarMonkeyImg from './images/SOLAR_WOBBLER_MONKEY.webp';
 import solarBearImg from './images/SOLAR_WOBBLER_BEAR.webp';
@@ -22,14 +22,16 @@ export default function SolarWobblerChapter({ darkMode = true }) {
 
           {/* Left Column: Story Copy */}
           <div className="lg:col-span-6">
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, amount: 'some' }}
               transition={{ duration: 0.5 }}
             >
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase mb-4 bg-amber-500/15 text-amber-400 border border-amber-500/25">
-                <FiSun className="w-3.5 h-3.5 animate-spin" style={{ animationDuration: '10s' }} />
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase mb-4 bg-amber-500/15 border border-amber-500/25 ${
+                darkMode ? 'text-amber-300' : 'text-amber-800'
+              }`}>
+                <FiSun className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Chapter 03 · Living Art</span>
               </span>
 
@@ -44,7 +46,7 @@ export default function SolarWobblerChapter({ darkMode = true }) {
               </h2>
 
               <p
-                className={`text-base sm:text-lg mb-6 leading-relaxed ${darkMode ? 'text-white/75' : 'text-gray-600'
+                className={`text-base sm:text-lg mb-6 leading-relaxed ${darkMode ? 'text-white/80' : 'text-gray-700'
                   }`}
               >
                 Zero charging. Zero batteries. Placed on your desk, bookshelf, or window sill, this kinetic companion converts photons into mesmerizing perpetual motion. Pure desk zen.
@@ -54,10 +56,10 @@ export default function SolarWobblerChapter({ darkMode = true }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
                 {highlights.map((h, i) => (
                   <div key={i} className="flex items-center gap-2.5 text-xs sm:text-sm font-medium">
-                    <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center flex-shrink-0">
+                    <span className={`w-5 h-5 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0 ${darkMode ? 'text-amber-300' : 'text-amber-800'}`}>
                       <FiCheck className="w-3 h-3" />
                     </span>
-                    <span className={darkMode ? 'text-amber-100/90' : 'text-gray-700'}>{h}</span>
+                    <span className={darkMode ? 'text-amber-100' : 'text-gray-800'}>{h}</span>
                   </div>
                 ))}
               </div>
@@ -83,16 +85,16 @@ export default function SolarWobblerChapter({ darkMode = true }) {
                   <span>Order Direct</span>
                 </Link>
               </div>
-            </motion.div>
+            </m.div>
           </div>
 
           {/* Right Column: Dual Model Kinetic Cards */}
           <div className="lg:col-span-6">
-            <motion.div
+            <m.div
               initial={{ opacity: 0, scale: 0.95 }}
               whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.5 }}
               className="relative flex items-center justify-center gap-4 sm:gap-6"
             >
               {/* Ambient Glow */}
@@ -100,11 +102,7 @@ export default function SolarWobblerChapter({ darkMode = true }) {
 
               {/* Card 1: Monkey Edition */}
               <div className="relative w-40 sm:w-52 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-amber-400/30 bg-black/40 backdrop-blur-md shadow-2xl p-2 flex flex-col">
-                <motion.div
-                  animate={{ rotate: [-2, 2, -2], y: [-2, 2, -2] }}
-                  transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="w-full flex-1 rounded-xl overflow-hidden bg-stone-900"
-                >
+                <div className="w-full flex-1 rounded-xl overflow-hidden bg-stone-900 vybe-wobble-sway">
                   <img
                     src={solarMonkeyImg}
                     alt="Monkey Edition"
@@ -112,20 +110,16 @@ export default function SolarWobblerChapter({ darkMode = true }) {
                     decoding="async"
                     className="w-full h-full object-cover"
                   />
-                </motion.div>
+                </div>
                 <div className="pt-2 text-center">
                   <p className="text-xs font-bold text-white">Monkey Edition</p>
-                  <span className="text-[10px] text-amber-400 font-semibold">Peace Sign · Banana</span>
+                  <span className="text-[10px] text-amber-300 font-semibold">Peace Sign · Banana</span>
                 </div>
               </div>
 
               {/* Card 2: Bear Edition */}
               <div className="relative w-40 sm:w-52 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-amber-400/30 bg-black/40 backdrop-blur-md shadow-2xl p-2 flex flex-col -mt-6 sm:-mt-8">
-                <motion.div
-                  animate={{ rotate: [2, -2, 2], y: [2, -2, 2] }}
-                  transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut', delay: 0.4 }}
-                  className="w-full flex-1 rounded-xl overflow-hidden bg-stone-900"
-                >
+                <div className="w-full flex-1 rounded-xl overflow-hidden bg-stone-900 vybe-wobble-sway" style={{ animationDelay: '0.4s' }}>
                   <img
                     src={solarBearImg}
                     alt="Sunny Bear Edition"
@@ -133,14 +127,14 @@ export default function SolarWobblerChapter({ darkMode = true }) {
                     decoding="async"
                     className="w-full h-full object-cover"
                   />
-                </motion.div>
+                </div>
                 <div className="pt-2 text-center">
                   <p className="text-xs font-bold text-white">Sunny Bear</p>
-                  <span className="text-[10px] text-amber-400 font-semibold">Spectacles · Sunflower</span>
+                  <span className="text-[10px] text-amber-300 font-semibold">Spectacles · Sunflower</span>
                 </div>
               </div>
 
-            </motion.div>
+            </m.div>
           </div>
 
         </div>

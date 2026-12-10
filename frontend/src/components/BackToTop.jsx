@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { FiArrowUp } from 'react-icons/fi';
 
 export default function BackToTop() {
@@ -52,31 +51,24 @@ export default function BackToTop() {
     }
   };
 
+  if (!isVisible) return null;
+
   return (
-    <AnimatePresence>
-      {isVisible && (
-        <motion.button
-          initial={{ opacity: 0, scale: 0.5, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.5, y: 20 }}
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.9 }}
-          onClick={scrollToTop}
-          className={`fixed right-4 md:bottom-8 md:right-8 bottom-[calc(6rem+env(safe-area-inset-bottom))] p-3 rounded-full shadow-2xl transition-all duration-300 z-40 group ${
-            darkMode
-              ? 'bg-gradient-to-r from-moon-mystical to-moon-gold hover:shadow-moon-gold/50'
-              : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:shadow-purple-500/50'
-          }`}
-          aria-label="Back to top"
-        >
-          <FiArrowUp className="w-5 h-5 text-white group-hover:animate-bounce" />
-          
-          {/* Glow effect */}
-          <div className={`absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 blur transition-opacity duration-300 -z-10 ${
-            darkMode ? 'bg-moon-gold' : 'bg-purple-400'
-          }`}></div>
-        </motion.button>
-      )}
-    </AnimatePresence>
+    <button
+      onClick={scrollToTop}
+      className={`fixed right-4 md:bottom-8 md:right-8 bottom-[calc(6rem+env(safe-area-inset-bottom))] min-w-[44px] min-h-[44px] p-3 rounded-full shadow-2xl transition-all duration-200 hover:scale-110 active:scale-90 z-40 group flex items-center justify-center ${
+        darkMode
+          ? 'bg-gradient-to-r from-moon-mystical to-moon-gold hover:shadow-moon-gold/50'
+          : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:shadow-purple-500/50'
+      }`}
+      aria-label="Back to top"
+    >
+      <FiArrowUp className="w-5 h-5 text-white" />
+      <div
+        className={`absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 blur transition-opacity duration-300 -z-10 ${
+          darkMode ? 'bg-moon-gold' : 'bg-purple-400'
+        }`}
+      />
+    </button>
   );
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { FiPercent, FiPackage, FiArrowRight, FiZap } from 'react-icons/fi';
 
 // Curated authentic poster assets for the bundle stack
@@ -80,18 +80,18 @@ export default function BundleSection({ darkMode: propDarkMode }) {
           <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             
             {/* Left Content Column */}
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
+            <m.div
+              initial={{ opacity: 0, x: -24 }}
               whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.45 }}
               className="lg:col-span-7"
             >
               <div
                 className={`inline-flex items-center gap-2 border px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wider uppercase mb-5 transition-colors duration-300 ${
                   isDark
-                    ? 'bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-purple-400/30 text-purple-300'
-                    : 'bg-purple-100/80 border-purple-300 text-purple-700'
+                    ? 'bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-purple-400/30 text-purple-200'
+                    : 'bg-purple-100/80 border-purple-300 text-purple-800'
                 }`}
               >
                 <FiPercent className="w-3.5 h-3.5 text-pink-500" />
@@ -117,7 +117,7 @@ export default function BundleSection({ darkMode: propDarkMode }) {
 
               <p
                 className={`text-base sm:text-lg mb-8 max-w-xl leading-relaxed transition-colors duration-300 ${
-                  isDark ? 'text-white/75' : 'text-gray-600'
+                  isDark ? 'text-white/85' : 'text-gray-700'
                 }`}
               >
                 Create your perfect gallery wall. Buy 2 or more posters and unlock exclusive discounts. Mix and match across any anime, sports, gaming, and cinema series.
@@ -135,7 +135,7 @@ export default function BundleSection({ darkMode: propDarkMode }) {
                 </Link>
                 <span
                   className={`text-xs flex items-center gap-1.5 transition-colors duration-300 ${
-                    isDark ? 'text-white/50' : 'text-gray-500'
+                    isDark ? 'text-white/80' : 'text-gray-700'
                   }`}
                 >
                   <FiZap className="w-3.5 h-3.5 text-amber-500" />
@@ -159,13 +159,13 @@ export default function BundleSection({ darkMode: propDarkMode }) {
                     }`}
                   >
                     {p.popular && (
-                      <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-500 to-pink-500 text-[9px] sm:text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full text-white shadow-sm whitespace-nowrap">
+                      <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-700 to-pink-700 text-[9px] sm:text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full text-white shadow-sm whitespace-nowrap">
                         Popular
                       </span>
                     )}
                     <p
                       className={`text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r ${
-                        isDark ? 'from-purple-300 to-pink-300' : 'from-purple-600 to-pink-600'
+                        isDark ? 'from-purple-300 to-pink-300' : 'from-purple-700 to-pink-700'
                       }`}
                     >
                       {p.count.replace(' Posters', '')}
@@ -179,7 +179,7 @@ export default function BundleSection({ darkMode: propDarkMode }) {
                     </p>
                     <p
                       className={`text-[10px] sm:text-xs mt-1 truncate transition-colors duration-300 ${
-                        isDark ? 'text-white/60' : 'text-gray-500'
+                        isDark ? 'text-white/80' : 'text-gray-700'
                       }`}
                     >
                       {p.desc}
@@ -187,14 +187,14 @@ export default function BundleSection({ darkMode: propDarkMode }) {
                   </div>
                 ))}
               </div>
-            </motion.div>
+            </m.div>
 
             {/* Right Visual Column: Dynamic 3D Fanned Poster Stack */}
-            <motion.div
+            <m.div
               initial={{ opacity: 0, scale: 0.95 }}
               whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.5 }}
               className="lg:col-span-5 flex items-center justify-center"
             >
               <div className="relative w-full max-w-[320px] sm:max-w-[360px] h-[340px] sm:h-[380px] flex items-center justify-center group">
@@ -265,17 +265,15 @@ export default function BundleSection({ darkMode: propDarkMode }) {
                 </div>
 
                 {/* Floating Discount Pill Badge */}
-                <motion.div
-                  animate={{ y: [0, -6, 0] }}
-                  transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute -right-2 sm:-right-4 bottom-8 z-30 px-4 py-2 rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 text-gray-950 font-black text-xs sm:text-sm shadow-xl shadow-emerald-500/30 border border-emerald-200/50 flex items-center gap-1.5"
+                <div
+                  className="absolute -right-2 sm:-right-4 bottom-8 z-30 px-4 py-2 rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 text-gray-950 font-black text-xs sm:text-sm shadow-xl shadow-emerald-500/30 border border-emerald-200/50 flex items-center gap-1.5 vybe-float-badge"
                 >
                   <FiZap className="w-3.5 h-3.5" />
                   <span>SAVE 40%</span>
-                </motion.div>
+                </div>
 
               </div>
-            </motion.div>
+            </m.div>
 
           </div>
         </div>

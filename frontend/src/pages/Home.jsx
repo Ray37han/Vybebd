@@ -1,11 +1,12 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { LazyMotion, domAnimation } from 'framer-motion';
 import HeroCarousel from '../components/HeroCarousel';
 import CollectionGrid from '../components/CollectionGrid';
-import FeaturedProducts from '../components/FeaturedProducts';
 import roomAnimeImg from '../components/images/room-anime.webp';
 
-// Below-the-fold homepage chapters: lazy-loaded so initial hydration stays lean
+// Below-the-fold homepage sections: lazy-loaded to slim initial mobile hydration
+const FeaturedProducts = lazy(() => import('../components/FeaturedProducts'));
 const CustomPosterChapter = lazy(() => import('../components/CustomPosterChapter'));
 const SolarWobblerChapter = lazy(() => import('../components/SolarWobblerChapter'));
 const BundleSection = lazy(() => import('../components/BundleSection'));
@@ -111,60 +112,62 @@ export default function Home() {
         })}</script>
       </Helmet>
 
-      <div className={`min-h-screen transition-colors duration-300 ${
-        darkMode 
-          ? 'bg-gradient-to-br from-moon-midnight via-moon-space to-moon-midnight' 
-          : 'bg-white'
-      }`}>
-        {/* Hero Section */}
-        <HeroCarousel darkMode={darkMode} />
+      <LazyMotion features={domAnimation} strict>
+        <div className={`min-h-screen transition-colors duration-300 ${
+          darkMode 
+            ? 'bg-gradient-to-br from-moon-midnight via-moon-space to-moon-midnight' 
+            : 'bg-white'
+        }`}>
+          {/* Hero Section */}
+          <HeroCarousel darkMode={darkMode} />
 
-        {/* 1. Shop By Passion / Categories */}
-        <CollectionGrid darkMode={darkMode} />
+          {/* 1. Shop By Passion / Categories */}
+          <CollectionGrid darkMode={darkMode} />
 
-        {/* 2. Featured Posters & Best Sellers */}
-        <FeaturedProducts darkMode={darkMode} />
+          {/* 2–8. Below-the-fold sections lazy-loaded */}
+          <Suspense fallback={<div className="min-h-[320px]" aria-hidden="true" />}>
+            <FeaturedProducts darkMode={darkMode} />
 
-        {/* 3. Custom Posters Chapter */}
-        <Suspense fallback={<div className="min-h-[240px]" aria-hidden="true" />}>
-          <CustomPosterChapter darkMode={darkMode} />
+            {/* 3. Custom Posters Chapter */}
+            <CustomPosterChapter darkMode={darkMode} />
 
-          {/* 4. Living Art — Solar Wobbler Chapter */}
-          <SolarWobblerChapter darkMode={darkMode} />
+            {/* 4. Living Art — Solar Wobbler Chapter */}
+            <SolarWobblerChapter darkMode={darkMode} />
 
-          {/* 5. Home Decor Spotlight (Hidden for now) */}
-          {/* <HomeDecorSpotlight darkMode={darkMode} /> */}
+            {/* 5. Home Decor Spotlight (Hidden for now) */}
+            {/* <HomeDecorSpotlight darkMode={darkMode} /> */}
 
-          {/* 6. Value Trust Badges */}
-          <TrustBadges darkMode={darkMode} />
+            {/* 6. Value Trust Badges */}
+            <TrustBadges darkMode={darkMode} />
 
-          {/* 7. Limited Offer Bundles */}
-          <BundleSection darkMode={darkMode} />
+            {/* 7. Limited Offer Bundles */}
+            <BundleSection darkMode={darkMode} />
 
-          {/* 8. Instagram & Community Reviews */}
-          <InstagramFeed darkMode={darkMode} />
-        </Suspense>
+            {/* 8. Instagram & Community Reviews */}
+            <InstagramFeed darkMode={darkMode} />
+          </Suspense>
 
-        {/* Privacy Policy Notice - Required for verification */}
-        <div className="max-w-7xl mx-auto px-4 py-8 text-center">
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            We value your privacy. Read our{' '}
-            <a 
-              href="/privacy-policy" 
-              className="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 underline font-medium"
-            >
-              Privacy Policy
-            </a>
-            {' '}and{' '}
-            <a 
-              href="/terms-of-service" 
-              className="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 underline font-medium"
-            >
-              Terms of Service
-            </a>
-          </p>
+          {/* Privacy Policy Notice - Required for verification */}
+          <div className="max-w-7xl mx-auto px-4 py-8 text-center">
+            <p className="text-sm text-gray-700 dark:text-gray-300">
+              We value your privacy. Read our{' '}
+              <a 
+                href="/privacy-policy" 
+                className="inline-block py-2 px-1 text-purple-700 hover:text-purple-800 dark:text-purple-300 dark:hover:text-purple-200 underline font-medium"
+              >
+                Privacy Policy
+              </a>
+              {' '}and{' '}
+              <a 
+                href="/terms-of-service" 
+                className="inline-block py-2 px-1 text-purple-700 hover:text-purple-800 dark:text-purple-300 dark:hover:text-purple-200 underline font-medium"
+              >
+                Terms of Service
+              </a>
+            </p>
+          </div>
         </div>
-      </div>
+      </LazyMotion>
     </>
   );
 }

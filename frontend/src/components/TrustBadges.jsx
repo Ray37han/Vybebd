@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { FiTruck, FiShield, FiSmartphone, FiCheckCircle, FiHeart } from 'react-icons/fi';
 
 /**
@@ -51,32 +51,31 @@ export default function TrustBadges({ darkMode = false }) {
         : 'bg-gradient-to-b from-gray-50 to-white'
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
+          viewport={{ once: true, amount: 'some' }}
           className="text-center mb-8"
         >
           <h2 className={`text-2xl sm:text-3xl font-bold ${
             darkMode ? 'text-white' : 'text-gray-900'
           }`}>
-            Why Shop With <span className={darkMode ? 'text-moon-gold' : 'text-purple-600'}>VYBE</span>?
+            Why Shop With <span className={darkMode ? 'text-moon-gold' : 'text-purple-700'}>VYBE</span>?
           </h2>
           <p className={`mt-2 ${
-            darkMode ? 'text-moon-silver' : 'text-gray-500'
+            darkMode ? 'text-gray-300' : 'text-gray-700'
           }`}>Trusted by 10,000+ happy customers across Bangladesh</p>
-        </motion.div>
+        </m.div>
         
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
           {trustItems.map((item, index) => (
-            <motion.div
+            <m.div
               key={item.title}
-              initial={{ opacity: 0, y: 30 }}
+              initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: index * 0.1 }}
-              whileHover={{ y: -5, scale: 1.02 }}
-              className={`flex flex-col items-center p-4 sm:p-6 rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 ${
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ delay: Math.min(index * 0.06, 0.24) }}
+              className={`flex flex-col items-center p-4 sm:p-6 rounded-2xl shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ${
                 darkMode 
                   ? 'bg-moon-midnight/50 border border-moon-gold/20' 
                   : 'bg-white border border-gray-100'
@@ -89,9 +88,9 @@ export default function TrustBadges({ darkMode = false }) {
                 darkMode ? 'text-white' : 'text-gray-900'
               }`}>{item.title}</h3>
               <p className={`text-xs sm:text-sm text-center mt-1 ${
-                darkMode ? 'text-moon-silver' : 'text-gray-500'
+                darkMode ? 'text-gray-300' : 'text-gray-700'
               }`}>{item.subtitle}</p>
-            </motion.div>
+            </m.div>
           ))}
         </div>
       </div>
@@ -102,9 +101,7 @@ export default function TrustBadges({ darkMode = false }) {
 // Compact Trust Banner (for Product Detail - below Add to Cart)
 export function TrustBanner({ darkMode = false }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+    <div
       className={`mt-4 p-4 rounded-xl border ${
         darkMode 
           ? 'bg-moon-midnight/50 border-moon-gold/20' 
@@ -119,7 +116,7 @@ export function TrustBanner({ darkMode = false }) {
             <p className={`font-bold ${darkMode ? 'text-green-400' : 'text-green-700'}`}>
               Cash on Delivery
             </p>
-            <p className={`text-xs ${darkMode ? 'text-moon-silver/60' : 'text-gray-500'}`}>
+            <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
               Available
             </p>
           </div>
@@ -132,10 +129,10 @@ export function TrustBanner({ darkMode = false }) {
         <div className="flex items-center gap-2">
           <span className="text-lg">💳</span>
           <div>
-            <p className={`font-bold ${darkMode ? 'text-pink-400' : 'text-pink-600'}`}>
+            <p className={`font-bold ${darkMode ? 'text-pink-300' : 'text-pink-700'}`}>
               bKash / Nagad
             </p>
-            <p className={`text-xs ${darkMode ? 'text-moon-silver/60' : 'text-gray-500'}`}>
+            <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
               Verified
             </p>
           </div>
@@ -148,16 +145,16 @@ export function TrustBanner({ darkMode = false }) {
         <div className="flex items-center gap-2">
           <span className="text-lg">🇧🇩</span>
           <div>
-            <p className={`font-bold ${darkMode ? 'text-red-400' : 'text-red-600'}`}>
+            <p className={`font-bold ${darkMode ? 'text-red-300' : 'text-red-700'}`}>
               Made in Bangladesh
             </p>
-            <p className={`text-xs ${darkMode ? 'text-moon-silver/60' : 'text-gray-500'}`}>
+            <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
               Premium Quality
             </p>
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 

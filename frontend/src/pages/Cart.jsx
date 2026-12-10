@@ -290,7 +290,7 @@ export default function Cart() {
                             onClick={() => handleQuantityChange(item, item.quantity - 1)}
                             disabled={item.quantity <= 1}
                             aria-label={`Decrease quantity for ${item.product?.name || 'item'}`}
-                            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border font-bold text-sm sm:text-base transition-all flex items-center justify-center ${
+                            className={`w-11 h-11 sm:w-9 sm:h-9 rounded-lg border font-bold text-sm sm:text-base transition-all flex items-center justify-center ${
                               item.quantity <= 1
                                 ? darkMode
                                   ? 'border-moon-silver/20 text-moon-silver/30 cursor-not-allowed'
@@ -311,7 +311,7 @@ export default function Cart() {
                               const val = parseInt(e.target.value) || 1;
                               handleQuantityChange(item, Math.max(1, val));
                             }}
-                            className={`w-10 sm:w-12 h-7 sm:h-8 text-center text-xs sm:text-sm font-semibold border rounded-lg focus:outline-none transition-all ${
+                            className={`w-10 sm:w-12 h-11 sm:h-9 text-center text-xs sm:text-sm font-semibold border rounded-lg focus:outline-none transition-all ${
                               darkMode
                                 ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:border-moon-gold'
                                 : 'bg-white border-purple-200 text-gray-900 focus:border-purple-600'
@@ -320,7 +320,7 @@ export default function Cart() {
                           <button
                             onClick={() => handleQuantityChange(item, item.quantity + 1)}
                             aria-label={`Increase quantity for ${item.product?.name || 'item'}`}
-                            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border font-bold text-sm sm:text-base transition-all flex items-center justify-center ${
+                            className={`w-11 h-11 sm:w-9 sm:h-9 rounded-lg border font-bold text-sm sm:text-base transition-all flex items-center justify-center ${
                               darkMode
                                 ? 'border-moon-gold/30 hover:bg-moon-gold hover:text-moon-night text-moon-gold'
                                 : 'border-purple-300 hover:bg-purple-600 hover:text-white text-purple-600'

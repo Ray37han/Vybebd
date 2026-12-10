@@ -17,7 +17,6 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('\0') || !id.includes('node_modules')) return;
           if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react-router')) return 'vendor-react';
-          if (id.includes('/node_modules/framer-motion/')) return 'vendor-framer';
           if (id.includes('/node_modules/zustand/')) return 'vendor-state';
           if (id.includes('/node_modules/react-icons/')) return 'vendor-icons';
           if (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/')) return 'vendor-firebase';

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 
 // Import optimized images (modern WebP format)
 import footballImg from './images/FOOTBALL.webp';
@@ -170,33 +170,33 @@ export default function CollectionGrid({ darkMode = false }) {
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
+          viewport={{ once: true, amount: 'some' }}
           className="text-center mb-8 sm:mb-12"
         >
           <h2 className={`text-2xl sm:text-3xl lg:text-4xl font-bold mb-3 ${
             darkMode ? 'text-white' : 'text-gray-900'
           }`}>
-            Shop by <span className={darkMode ? 'text-moon-gold' : 'text-purple-600'}>Passion</span>
+            Shop by <span className={darkMode ? 'text-moon-gold' : 'text-purple-700'}>Passion</span>
           </h2>
           <p className={`max-w-2xl mx-auto ${
-            darkMode ? 'text-moon-silver' : 'text-gray-600'
+            darkMode ? 'text-gray-300' : 'text-gray-700'
           }`}>
             Find art that speaks to your soul. Every collection tells a story.
           </p>
-        </motion.div>
+        </m.div>
 
         {/* Grid: 2 cols mobile, 4 cols tablet, 7 cols desktop (14 items = 2 clean rows) */}
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4 lg:gap-5">
           {collections.map((collection, index) => (
-            <motion.div
+            <m.div
               key={collection.id}
-              initial={{ opacity: 0, y: 30 }}
+              initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: index * 0.05 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ delay: Math.min(index * 0.03, 0.25) }}
             >
               <Link
                 to={collection.link || `/products?category=${collection.categories[0]}`}
@@ -215,27 +215,26 @@ export default function CollectionGrid({ darkMode = false }) {
                   />
                 </div>
 
-                {/* Gradient Overlay */}
-                <div className={`absolute inset-0 bg-gradient-to-t ${collection.color} opacity-60 group-hover:opacity-70 transition-opacity duration-300`} />
+                {/* Gradient Overlay + bottom scrim for accessible white text contrast */}
+                <div className={`absolute inset-0 bg-gradient-to-t ${collection.color} opacity-55 group-hover:opacity-65 transition-opacity duration-300`} />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
 
                 {/* Content */}
                 <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-5">
                   {/* Emoji Badge */}
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    whileInView={{ scale: 1 }}
-                    transition={{ delay: 0.2 + index * 0.05, type: 'spring' }}
+                  <span
                     className="absolute top-3 right-3 text-2xl sm:text-3xl filter drop-shadow-lg"
+                    aria-hidden="true"
                   >
                     {collection.emoji}
-                  </motion.span>
+                  </span>
 
                   {/* Title & Tagline */}
                   <div className="transform transition-transform duration-300 group-hover:-translate-y-2">
                     <h3 className="text-white font-bold text-base sm:text-lg lg:text-xl mb-1 drop-shadow-lg">
                       {collection.name}
                     </h3>
-                    <p className="text-white/80 text-xs sm:text-sm font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    <p className="text-white/90 text-xs sm:text-sm font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                       {collection.tagline}
                     </p>
                   </div>
@@ -248,6 +247,7 @@ export default function CollectionGrid({ darkMode = false }) {
                       fill="none" 
                       stroke="currentColor" 
                       viewBox="0 0 24 24"
+                      aria-hidden="true"
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
@@ -257,15 +257,15 @@ export default function CollectionGrid({ darkMode = false }) {
                 {/* Border Glow on Hover */}
                 <div className="absolute inset-0 rounded-2xl border-2 border-white/0 group-hover:border-white/30 transition-all duration-300" />
               </Link>
-            </motion.div>
+            </m.div>
           ))}
         </div>
 
         {/* View All Link */}
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
+          viewport={{ once: true, amount: 'some' }}
           className="text-center mt-8 sm:mt-10"
         >
           <Link
@@ -277,7 +277,7 @@ export default function CollectionGrid({ darkMode = false }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
             </svg>
           </Link>
-        </motion.div>
+        </m.div>
       </div>
     </section>
   );

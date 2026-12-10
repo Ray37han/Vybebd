@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { FiShoppingCart, FiStar, FiZap } from 'react-icons/fi';
 import { featuredPostersAPI } from '../api';
-import LoadingStore from './LoadingStore';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 /**
@@ -13,7 +12,6 @@ import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 export default function FeaturedProducts({ darkMode = false }) {
   const [posters, setPosters] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [hoveredIndex, setHoveredIndex] = useState(null);
 
   useEffect(() => {
     const fetchTrending = async () => {
@@ -73,25 +71,23 @@ export default function FeaturedProducts({ darkMode = false }) {
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
+        <m.div
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          viewport={{ once: true, amount: 'some' }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 sm:mb-12 gap-5"
         >
           <div>
             {/* Hot drops pill */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.85 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
-              className="inline-flex items-center gap-1.5 mb-4 px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-widest uppercase bg-gradient-to-r from-pink-500/20 to-violet-500/20 border border-pink-500/40 text-pink-400"
+            <div
+              className={`inline-flex items-center gap-1.5 mb-4 px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-widest uppercase bg-gradient-to-r from-pink-500/20 to-violet-500/20 border border-pink-500/40 ${
+                darkMode ? 'text-pink-300' : 'text-pink-700'
+              }`}
             >
               <FiZap className="w-3 h-3 fill-current" />
               Hot Drops
-            </motion.div>
+            </div>
 
             <h2 className={`text-4xl sm:text-5xl lg:text-6xl font-black leading-none tracking-tight ${darkMode ? 'text-white' : 'text-gray-950'
               }`}>
@@ -99,10 +95,10 @@ export default function FeaturedProducts({ darkMode = false }) {
               <span className="bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 bg-clip-text text-transparent">
                 Now
               </span>{' '}
-              <span className="inline-block animate-bounce">🔥</span>
+              <span className="inline-block" aria-hidden="true">🔥</span>
             </h2>
 
-            <p className={`mt-3 text-sm font-medium tracking-wide ${darkMode ? 'text-white/35' : 'text-gray-500'
+            <p className={`mt-3 text-sm font-medium tracking-wide ${darkMode ? 'text-white/80' : 'text-gray-700'
               }`}>
               What everyone's copping right now
             </p>
@@ -119,11 +115,12 @@ export default function FeaturedProducts({ darkMode = false }) {
             <svg
               className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200"
               fill="none" stroke="currentColor" viewBox="0 0 24 24"
+              aria-hidden="true"
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
             </svg>
           </Link>
-        </motion.div>
+        </m.div>
 
         {/* Products Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
@@ -144,37 +141,28 @@ export default function FeaturedProducts({ darkMode = false }) {
             const rating = product?.rating?.average || 0;
             const discountPct = getDiscountPct(basePrice, originalPrice);
             const rank = String(index + 1).padStart(2, '0');
-            const isHovered = hoveredIndex === index;
 
             return (
-              <motion.div
+              <m.div
                 key={poster._id}
-                initial={{ opacity: 0, y: 40 }}
+                initial={{ opacity: 0, y: 24 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
+                viewport={{ once: true, amount: 'some' }}
                 transition={{
-                  delay: index * 0.07,
-                  duration: 0.55,
+                  delay: Math.min(index * 0.05, 0.25),
+                  duration: 0.45,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                onMouseEnter={() => setHoveredIndex(index)}
-                onMouseLeave={() => setHoveredIndex(null)}
-                className="relative"
+                className="relative group/card"
               >
                 {/* Glow ring on hover */}
                 <div
-                  className={`absolute inset-0 rounded-2xl transition-all duration-500 blur-xl ${isHovered
-                      ? 'bg-gradient-to-br from-violet-500/30 to-pink-500/30 opacity-100'
-                      : 'opacity-0'
-                    }`}
+                  className="absolute inset-0 rounded-2xl transition-opacity duration-500 blur-xl bg-gradient-to-br from-violet-500/30 to-pink-500/30 opacity-0 group-hover/card:opacity-100 pointer-events-none"
                 />
 
                 <Link to={productId ? `/products/${productId}` : '/products'} className="group block relative">
-                  <motion.div
-                    animate={isHovered ? { y: -6, scale: 1.02 } : { y: 0, scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                    className={`rounded-2xl overflow-hidden transition-shadow duration-500 ${isHovered ? 'shadow-2xl shadow-purple-500/20' : 'shadow-sm'
-                      } ${darkMode
+                  <div
+                    className={`rounded-2xl overflow-hidden transition-all duration-300 group-hover/card:-translate-y-1.5 group-hover/card:scale-[1.02] group-hover/card:shadow-2xl group-hover/card:shadow-purple-500/20 shadow-sm ${darkMode
                         ? 'bg-white/[0.05] border border-white/10 backdrop-blur-sm'
                         : 'bg-white border border-gray-100/80'
                       }`}
@@ -193,27 +181,18 @@ export default function FeaturedProducts({ darkMode = false }) {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-400" />
 
                       {/* Rank number */}
-                      <div className={`absolute top-2.5 left-3 text-3xl font-black leading-none select-none ${darkMode ? 'text-white/15' : 'text-black/10'
-                        }`}>
+                      <div className={`absolute top-2.5 left-3 text-3xl font-black leading-none select-none ${darkMode ? 'text-white/25' : 'text-black/15'
+                        }`} aria-hidden="true">
                         {rank}
                       </div>
 
                       {/* Discount badge */}
                       {basePrice && discountPct > 0 && (
-                        <motion.div
-                          initial={{ scale: 0, rotate: -15 }}
-                          whileInView={{ scale: 1, rotate: 0 }}
-                          viewport={{ once: true }}
-                          transition={{
-                            delay: index * 0.07 + 0.25,
-                            type: 'spring',
-                            stiffness: 260,
-                            damping: 14,
-                          }}
-                          className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-pink-500 to-orange-400 text-white shadow-lg shadow-pink-500/40"
+                        <div
+                          className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-pink-600 to-orange-600 text-white shadow-lg shadow-pink-500/40"
                         >
                           -{discountPct}%
-                        </motion.div>
+                        </div>
                       )}
 
                       {/* Quick View CTA */}
@@ -228,7 +207,7 @@ export default function FeaturedProducts({ darkMode = false }) {
                     {/* Info bar */}
                     <div className={`p-3 sm:p-3.5 ${darkMode ? 'border-t border-white/8' : 'border-t border-gray-100'
                       }`}>
-                      <h3 className={`font-bold text-[13px] leading-snug line-clamp-1 mb-2.5 ${darkMode ? 'text-white/90' : 'text-gray-900'
+                      <h3 className={`font-bold text-[13px] leading-snug line-clamp-1 mb-2.5 ${darkMode ? 'text-white/95' : 'text-gray-900'
                         }`}>
                         {name}
                       </h3>
@@ -240,20 +219,20 @@ export default function FeaturedProducts({ darkMode = false }) {
                               ৳{basePrice.toLocaleString()}
                             </span>
                             {originalPrice && (
-                              <span className={`text-[10px] line-through ${darkMode ? 'text-white/25' : 'text-gray-400'
+                              <span className={`text-[10px] line-through ${darkMode ? 'text-white/70' : 'text-gray-600'
                                 }`}>
                                 ৳{originalPrice.toLocaleString()}
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className={`text-xs ${darkMode ? 'text-white/30' : 'text-gray-300'}`}>—</span>
+                          <span className={`text-xs ${darkMode ? 'text-white/70' : 'text-gray-600'}`}>—</span>
                         )}
 
                         {rating > 0 && (
                           <div className={`flex items-center gap-1 shrink-0 px-2 py-1 rounded-full text-[10px] font-bold ${darkMode
-                              ? 'bg-yellow-400/15 text-yellow-400'
-                              : 'bg-amber-50 text-amber-600 border border-amber-200/60'
+                              ? 'bg-yellow-400/15 text-yellow-300'
+                              : 'bg-amber-50 text-amber-800 border border-amber-200/60'
                             }`}>
                             <FiStar className="w-2.5 h-2.5 fill-current" />
                             {rating.toFixed(1)}
@@ -261,19 +240,19 @@ export default function FeaturedProducts({ darkMode = false }) {
                         )}
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 </Link>
-              </motion.div>
+              </m.div>
             );
           })}
         </div>
 
         {/* Mobile CTA */}
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.3 }}
+          viewport={{ once: true, amount: 'some' }}
+          transition={{ delay: 0.15 }}
           className="sm:hidden text-center mt-10"
         >
           <Link
@@ -282,7 +261,7 @@ export default function FeaturedProducts({ darkMode = false }) {
           >
             See All Drops →
           </Link>
-        </motion.div>
+        </m.div>
       </div>
     </section>
   );

@@ -62,16 +62,9 @@
      SAFARI SAFE MODE - CRITICAL GPU FORCING
      ============================================ */
   
-  /* Force ALL animated elements to use GPU (iOS Safari Fix) */
+  /* GPU layer promotion — opt-in only for heavy animated containers */
   .gpu-safe,
-  .clay-optimized,
-  [class*="motion-"],
-  [class*="animate-"],
-  .swiper-slide,
-  nav,
-  header,
-  .card,
-  button {
+  .clay-optimized {
     -webkit-transform: translate3d(0, 0, 0);
     transform: translate3d(0, 0, 0);
     -webkit-backface-visibility: hidden;
@@ -332,8 +325,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border-radius: 9999px;
     background: transparent;
     border: none;
@@ -1373,6 +1366,35 @@ img {
 .btn-cart.active span span {
   opacity: 0;
   transform: translateY(20px);
+}
+
+/* Lightweight GPU-only animations replacing infinite Framer Motion loops */
+@keyframes vybe-wobble-sway {
+  0%, 100% {
+    transform: translate3d(0, -2px, 0) rotate(-2deg);
+  }
+  50% {
+    transform: translate3d(0, 2px, 0) rotate(2deg);
+  }
+}
+
+.vybe-wobble-sway {
+  animation: vybe-wobble-sway 3.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes vybe-float-badge {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.vybe-float-badge {
+  animation: vybe-float-badge 2.8s ease-in-out infinite;
+  will-change: transform;
 }
 
 /* Motion-safe fallback for users who prefer reduced motion */
