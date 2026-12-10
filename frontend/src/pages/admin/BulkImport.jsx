@@ -36,6 +36,8 @@ const CATEGORY_KEYWORDS = {
   'typography':     ['typography', 'quote', 'lettering', 'text-art', 'calligraphy'],
   'vintage':        ['vintage', 'retro', 'classic', 'old-school', 'nostalgia', 'vaporwave'],
   'modern':         ['modern', 'contemporary', 'futuristic', 'sci-fi', 'scifi', 'cyber', 'neon'],
+  'cat-posters':    ['cat-poster', 'cat-posters', 'cat', 'cats', 'kitten', 'kitty', 'feline', 'meow', 'neko'],
+  'hyper-beast':    ['hyper-beast', 'hyperbeast', 'hyper_beast', 'neon-beast', 'cyber-beast'],
 };
 
 const PRICE_RULES = {
@@ -67,6 +69,8 @@ const PRICE_RULES = {
   'typography': { basePrice: 179, originalPrice: 299 },
   'vintage': { basePrice: 199, originalPrice: 349 },
   'modern': { basePrice: 199, originalPrice: 349 },
+  'cat-posters': { basePrice: 199, originalPrice: 349 },
+  'hyper-beast': { basePrice: 249, originalPrice: 399 },
   'other': { basePrice: 199, originalPrice: 349 },
 };
 

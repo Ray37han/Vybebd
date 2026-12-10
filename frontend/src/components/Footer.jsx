@@ -45,6 +45,8 @@ export default function Footer() {
             <ul className="space-y-0.5">
               {[
                 { label: 'All Posters',     to: '/products' },
+                { label: 'Cat Posters',     to: '/products?category=cat-posters' },
+                { label: 'Hyper Beast',     to: '/products?category=hyper-beast' },
                 { label: 'Custom Posters',  to: '/customize' },
                 { label: 'Home Decor',      to: '/home-decor' },
                 { label: 'Solar Wobbler',   to: '/solar-wobbler' },

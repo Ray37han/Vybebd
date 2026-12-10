@@ -161,6 +161,24 @@ const CATEGORY_MAP = {
   'modern': 'modern',
   'Modern': 'modern',
 
+  // Cat Posters
+  'cat-posters': 'cat-posters',
+  'cat posters': 'cat-posters',
+  'Cat Posters': 'cat-posters',
+  'CAT POSTERS': 'cat-posters',
+  'cat': 'cat-posters',
+  'cats': 'cat-posters',
+  'Cats': 'cat-posters',
+  'CATS': 'cat-posters',
+
+  // Hyper Beast
+  'hyper-beast': 'hyper-beast',
+  'hyper beast': 'hyper-beast',
+  'Hyper Beast': 'hyper-beast',
+  'HYPER BEAST': 'hyper-beast',
+  'hyperbeast': 'hyper-beast',
+  'Hyperbeast': 'hyper-beast',
+
   // Other
   'other': 'other',
   'Other': 'other',
@@ -205,6 +223,8 @@ export const PARENT_CATEGORY_MAP = {
   'typography': 'art',
   'modern': 'art',
   'vintage': 'art',
+  'cat-posters': 'art',
+  'hyper-beast': 'art',
   'bikes': 'vehicles',
   'best-selling': null,
   'custom': null,

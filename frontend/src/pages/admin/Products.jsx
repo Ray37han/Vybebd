@@ -61,7 +61,7 @@ export default function AdminProducts() {
     // Additional
     'motivational', 'best-selling', 'cricket', 'ufc', 'nba',
     // Legacy
-    'abstract', 'minimalist', 'nature', 'typography', 'custom', 'anime', 'vintage', 'modern', 'other'
+    'abstract', 'minimalist', 'nature', 'typography', 'custom', 'anime', 'vintage', 'modern', 'cat-posters', 'hyper-beast', 'other'
   ];
 
   // Home Decor categories

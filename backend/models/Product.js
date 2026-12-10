@@ -36,7 +36,7 @@ const productSchema = new mongoose.Schema({
       'football', 'football-motivational', 'cricket', 'ufc', 'nba', 'f1', 'f1-motivational',
       'marvel', 'dc', 'movies', 'tv-series', 'music', 'games',
       'motivational', 'best-selling', 'sports', 'cars',
-      'abstract', 'minimalist', 'nature', 'typography', 'custom', 'anime', 'vintage', 'modern', 'other',
+      'abstract', 'minimalist', 'nature', 'typography', 'custom', 'anime', 'vintage', 'modern', 'cat-posters', 'hyper-beast', 'other',
       // ── Home Decor Categories (new) ───────────────────────────────────────
       'home-decor',
       'cushion-cover',

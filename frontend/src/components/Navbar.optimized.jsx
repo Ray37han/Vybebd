@@ -17,6 +17,8 @@ import musicImg       from './images/MUSIC.webp';
 import gamesImg       from './images/GAMES.webp';
 import animeImg       from './images/ANIME.webp';
 import motivationalImg from './images/MOTIVATIONAL.webp';
+import catPostersImg   from './images/CAT_POSTERS.webp';
+import hyperBeastImg   from './images/HYPER_BEAST.webp';
 import homeDecorImg   from './images/HOME_DECOR.webp';
 import solarWobblerImg from './images/SOLAR_WOBBLER.webp';
 import geminiImg       from './images/gemini.webp';
@@ -46,6 +48,8 @@ const CATEGORY_GROUPS = [
     items: [
       { value: 'cars',          label: 'Cars',           img: carsImg,         tagline: 'Dream machines on walls' },
       { value: 'motivational',  label: 'Motivational',   img: motivationalImg, tagline: 'Fuel your hustle' },
+      { value: 'cat-posters',   label: 'Cat Posters',    img: catPostersImg,   tagline: 'Purr-fect aesthetic wall art' },
+      { value: 'hyper-beast',   label: 'Hyper Beast',    img: hyperBeastImg,   tagline: 'Neon psychedelic beast art' },
     ],
   },
 ];

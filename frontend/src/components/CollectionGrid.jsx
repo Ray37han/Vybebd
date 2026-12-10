@@ -12,6 +12,8 @@ import musicImg from './images/MUSIC.webp';
 import gamesImg from './images/GAMES.webp';
 import animeImg from './images/ANIME.webp';
 import motivationalImg from './images/MOTIVATIONAL.webp';
+import catPostersImg from './images/CAT_POSTERS.webp';
+import hyperBeastImg from './images/HYPER_BEAST.webp';
 // New product lines
 import homeDecorImg from './images/HOME_DECOR.webp';
 import solarWobblerImg from './images/SOLAR_WOBBLER.webp';
@@ -118,6 +120,24 @@ const collections = [
     color: 'from-amber-500 to-orange-700',
     emoji: '💪',
   },
+  {
+    id: 'cat-posters',
+    name: 'Cat Posters',
+    tagline: 'Purr-fect Aesthetic Wall Art',
+    image: catPostersImg,
+    categories: ['cat-posters'],
+    color: 'from-amber-500 to-pink-600',
+    emoji: '🐱',
+  },
+  {
+    id: 'hyper-beast',
+    name: 'Hyper Beast',
+    tagline: 'Neon Psychedelic Beast Art',
+    image: hyperBeastImg,
+    categories: ['hyper-beast'],
+    color: 'from-fuchsia-600 to-cyan-500',
+    emoji: '👾',
+  },
   // ── New Product Lines ──────────────────────────────────────────────────
   {
     id: 'home-decor',
@@ -168,8 +188,8 @@ export default function CollectionGrid({ darkMode = false }) {
           </p>
         </motion.div>
 
-        {/* Grid: 2 cols mobile, 4 cols tablet, 6 cols desktop (12 items = 2 clean rows) */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4 lg:gap-6">
+        {/* Grid: 2 cols mobile, 4 cols tablet, 7 cols desktop (14 items = 2 clean rows) */}
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4 lg:gap-5">
           {collections.map((collection, index) => (
             <motion.div
               key={collection.id}

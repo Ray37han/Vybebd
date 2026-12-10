@@ -12,7 +12,7 @@ const CATEGORIES = [
   'cars', 'sports-cars', 'vintage-cars', 'muscle-cars', 'vector-cars',
   'bikes', 'music', 'tv-series', 'movies', 'games',
   'motivational', 'abstract', 'minimalist', 'nature',
-  'typography', 'vintage', 'modern', 'best-selling',
+  'typography', 'vintage', 'modern', 'cat-posters', 'hyper-beast', 'best-selling',
   // Home Decor & Wobbler
   'home-decor', 'cushion-cover', 'wall-clock', 'photo-frame', 'canvas-print',
   'solar-wobbler',

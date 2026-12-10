@@ -62,6 +62,8 @@ const categories = [
   { value: 'minimalist', label: 'Minimalist', icon: '⚪' },
   { value: 'vintage', label: 'Vintage', icon: '📻' },
   { value: 'modern', label: 'Modern', icon: '🔮' },
+  { value: 'cat-posters', label: '🐱 Cat Posters', icon: '🐱' },
+  { value: 'hyper-beast', label: '👾 Hyper Beast', icon: '👾' },
 
   // ── Home Decor ────────────────────────────────────────────────────────────
   { value: 'home-decor', label: '🏠 All Home Decor', icon: '🏠' },
@@ -275,6 +277,7 @@ export default function Products() {
     'nba': 'NBA Basketball Posters', 'motivational': 'Motivational Posters',
     'abstract': 'Abstract Art Posters', 'minimalist': 'Minimalist Posters',
     'nature': 'Nature Posters', 'vintage': 'Vintage Posters', 'modern': 'Modern Art Posters',
+    'cat-posters': 'Cat Posters', 'hyper-beast': 'Hyper Beast Posters',
   };
   const activeCategory = filters.category;
   const activeSearch = filters.search;
