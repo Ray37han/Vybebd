@@ -6,6 +6,9 @@ import { Toaster } from 'react-hot-toast'
 import App from './App'
 import './index.css'
 import './styles/mobile-performance.css'
+import { captureAttribution } from './utils/attribution'
+
+captureAttribution()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

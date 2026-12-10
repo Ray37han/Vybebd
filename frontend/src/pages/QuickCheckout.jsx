@@ -15,6 +15,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useAuthStore, useCartStore } from '../store';
 import { trackInitiateCheckout, getMetaBrowserContext } from '../utils/metaPixel';
+import { getAttribution } from '../utils/attribution';
 
 /* ─── District list ───────────────────────────────────────────────────────── */
 const BD_DISTRICTS = [
@@ -122,19 +123,6 @@ export default function QuickCheckout() {
   const [loading,   setLoading]   = useState(false);
   const [apiError,  setApiError]  = useState('');
 
-  /* Fire InitiateCheckout once on checkout page mount */
-  useEffect(() => {
-    if (fromCart && cartItems?.length > 0) {
-      trackInitiateCheckout(cartItems, total);
-    } else if (!fromCart && form.price) {
-      trackInitiateCheckout(
-        [{ product: { _id: form.productId, name: form.productName }, quantity: form.quantity }],
-        total
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   /* Recompute total whenever price or quantity changes */
   const qty = parseInt(form.quantity, 10) || 1;
   const baseSubtotal = (parseFloat(form.price) || 0) * qty;
@@ -155,6 +143,19 @@ export default function QuickCheckout() {
   }
   
   const total = discountedSubtotal + shippingCost;
+
+  /* Fire InitiateCheckout once on checkout page mount */
+  useEffect(() => {
+    if (fromCart && cartItems?.length > 0) {
+      trackInitiateCheckout(cartItems, total);
+    } else if (!fromCart && form.price) {
+      trackInitiateCheckout(
+        [{ product: { _id: form.productId, name: form.productName, price: parseFloat(form.price) || 0 }, quantity: qty }],
+        total
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* ── Handlers ───────────────────────── */
   const handleChange = (e) => {
@@ -253,11 +254,12 @@ export default function QuickCheckout() {
       };
 
       const browser = getMetaBrowserContext();
+      const attribution = getAttribution();
 
       const res = await fetch(`${API_BASE}/pipeline/create`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ ...payload, browser }),
+        body:    JSON.stringify({ ...payload, browser, attribution }),
       });
 
       const data = await res.json();
@@ -287,12 +289,15 @@ export default function QuickCheckout() {
       /* Success – navigate to confirmation page */
       navigate('/order-confirmed', {
         state: {
-          orderId:       data.orderId,
-          customerName:  form.customerName,
-          productName:   form.productName,
-          quantity:      parseInt(form.quantity, 10),
+          orderId:        data.orderId,
+          customerName:   form.customerName,
+          productId:      form.productId,
+          productName:    form.productName,
+          products:       payload.products,
+          quantity:       parseInt(form.quantity, 10),
+          deliveryCharge: shippingCost,
           total,
-          paymentMethod: form.paymentMethod,
+          paymentMethod:  form.paymentMethod,
         },
         replace: true,
       });

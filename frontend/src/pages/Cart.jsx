@@ -7,6 +7,7 @@ import { cartAPI } from '../api';
 import { useAnalytics } from '../context/AnalyticsContext';
 import { ScrollReveal, StaggerContainer, StaggerItem } from '../components/PageTransition';
 import toast from 'react-hot-toast';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 export default function Cart() {
   const navigate = useNavigate();
@@ -213,8 +214,10 @@ export default function Cart() {
                 >
                   <div className="flex gap-3 sm:gap-4">
                     <img
-                      src={item.product?.images?.[0]?.url}
+                      src={optimizeCloudinaryUrl(item.product?.images?.[0]?.urls?.thumbnail || item.product?.images?.[0]?.url, 200)}
                       alt={item.product?.name || 'Product'}
+                      loading="lazy"
+                      decoding="async"
                       className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-xl shrink-0"
                     />
                     <div className="flex-1 min-w-0 flex flex-col justify-between">
@@ -286,6 +289,7 @@ export default function Cart() {
                           <button
                             onClick={() => handleQuantityChange(item, item.quantity - 1)}
                             disabled={item.quantity <= 1}
+                            aria-label={`Decrease quantity for ${item.product?.name || 'item'}`}
                             className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border font-bold text-sm sm:text-base transition-all flex items-center justify-center ${
                               item.quantity <= 1
                                 ? darkMode
@@ -302,6 +306,7 @@ export default function Cart() {
                             type="number"
                             min="1"
                             value={item.quantity}
+                            aria-label={`Quantity for ${item.product?.name || 'item'}`}
                             onChange={(e) => {
                               const val = parseInt(e.target.value) || 1;
                               handleQuantityChange(item, Math.max(1, val));
@@ -314,6 +319,7 @@ export default function Cart() {
                           />
                           <button
                             onClick={() => handleQuantityChange(item, item.quantity + 1)}
+                            aria-label={`Increase quantity for ${item.product?.name || 'item'}`}
                             className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border font-bold text-sm sm:text-base transition-all flex items-center justify-center ${
                               darkMode
                                 ? 'border-moon-gold/30 hover:bg-moon-gold hover:text-moon-night text-moon-gold'

@@ -89,6 +89,7 @@ export default function SnapCarousel({ title, products, darkMode }) {
 
                   {/* Like Button */}
                   <button
+                    aria-label="Add to wishlist"
                     className={`absolute top-3 right-3 p-2 rounded-full transition-transform active:scale-90 gpu-safe ${
                       darkMode
                         ? 'bg-gray-800/95 text-white shadow-clay-lite'

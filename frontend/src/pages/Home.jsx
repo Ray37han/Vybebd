@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { Helmet } from 'react-helmet-async';
-import HomeDecorSpotlight from '../components/HomeDecorSpotlight';
 import HeroCarousel from '../components/HeroCarousel';
 import CollectionGrid from '../components/CollectionGrid';
 import FeaturedProducts from '../components/FeaturedProducts';
-import CustomPosterChapter from '../components/CustomPosterChapter';
-import SolarWobblerChapter from '../components/SolarWobblerChapter';
-import BundleSection from '../components/BundleSection';
-import TrustBadges from '../components/TrustBadges';
-import InstagramFeed from '../components/InstagramFeed';
+import roomAnimeImg from '../components/images/room-anime.webp';
+
+// Below-the-fold homepage chapters: lazy-loaded so initial hydration stays lean
+const CustomPosterChapter = lazy(() => import('../components/CustomPosterChapter'));
+const SolarWobblerChapter = lazy(() => import('../components/SolarWobblerChapter'));
+const BundleSection = lazy(() => import('../components/BundleSection'));
+const TrustBadges = lazy(() => import('../components/TrustBadges'));
+const InstagramFeed = lazy(() => import('../components/InstagramFeed'));
 
 export default function Home() {
   const [darkMode, setDarkMode] = useState(() => {
@@ -56,6 +58,7 @@ export default function Home() {
           content="posters bangladesh, wall art bd, home decor dhaka, solar wobbler, music posters, movie posters, anime posters, aesthetic posters, premium posters dhaka" 
         />
         <link rel="canonical" href="https://vybebd.store" />
+        <link rel="preload" as="image" href={roomAnimeImg} fetchpriority="high" />
         
         {/* Open Graph / Facebook */}
         <meta property="og:type" content="website" />
@@ -123,22 +126,24 @@ export default function Home() {
         <FeaturedProducts darkMode={darkMode} />
 
         {/* 3. Custom Posters Chapter */}
-        <CustomPosterChapter darkMode={darkMode} />
+        <Suspense fallback={<div className="min-h-[240px]" aria-hidden="true" />}>
+          <CustomPosterChapter darkMode={darkMode} />
 
-        {/* 4. Living Art — Solar Wobbler Chapter */}
-        <SolarWobblerChapter darkMode={darkMode} />
+          {/* 4. Living Art — Solar Wobbler Chapter */}
+          <SolarWobblerChapter darkMode={darkMode} />
 
-        {/* 5. Home Decor Spotlight (Hidden for now) */}
-        {/* <HomeDecorSpotlight darkMode={darkMode} /> */}
+          {/* 5. Home Decor Spotlight (Hidden for now) */}
+          {/* <HomeDecorSpotlight darkMode={darkMode} /> */}
 
-        {/* 6. Value Trust Badges */}
-        <TrustBadges darkMode={darkMode} />
+          {/* 6. Value Trust Badges */}
+          <TrustBadges darkMode={darkMode} />
 
-        {/* 7. Limited Offer Bundles */}
-        <BundleSection darkMode={darkMode} />
+          {/* 7. Limited Offer Bundles */}
+          <BundleSection darkMode={darkMode} />
 
-        {/* 8. Instagram & Community Reviews */}
-        <InstagramFeed darkMode={darkMode} />
+          {/* 8. Instagram & Community Reviews */}
+          <InstagramFeed darkMode={darkMode} />
+        </Suspense>
 
         {/* Privacy Policy Notice - Required for verification */}
         <div className="max-w-7xl mx-auto px-4 py-8 text-center">

@@ -73,7 +73,7 @@ export const cacheMiddleware = (duration) => {
     }
 
     const cacheKey = normalizeCacheKey(req.originalUrl || req.url);
-    const cacheControlVal = `public, max-age=${ttl}, s-maxage=${ttl * 2}, stale-while-revalidate=300`;
+    const cacheControlVal = `public, max-age=${ttl}, stale-while-revalidate=300`;
 
     // ── Tier 1: Check In-Memory Cache (0.1ms latency) ──
     const memData = getFromMemory(cacheKey);
@@ -105,17 +105,19 @@ export const cacheMiddleware = (duration) => {
     const originalJson = res.json.bind(res);
 
     res.json = (data) => {
-      // Set HTTP Cache-Control for downstream CDNs and browser caches
-      res.set('Cache-Control', cacheControlVal);
-      res.set('X-Cache', 'MISS');
+      // Only cache and mark public Cache-Control on 2xx responses
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        res.set('Cache-Control', cacheControlVal);
+        res.set('X-Cache', 'MISS');
 
-      // Populate Tier 1
-      setInMemory(cacheKey, data, ttl);
+        // Populate Tier 1
+        setInMemory(cacheKey, data, ttl);
 
-      // Populate Tier 2 (Redis)
-      if (redisClient && redisClient.isOpen) {
-        redisClient.setEx(cacheKey, ttl, JSON.stringify(data))
-          .catch(err => console.error('Redis set error:', err.message));
+        // Populate Tier 2 (Redis)
+        if (redisClient && redisClient.isOpen) {
+          redisClient.setEx(cacheKey, ttl, JSON.stringify(data))
+            .catch(err => console.error('Redis set error:', err.message));
+        }
       }
 
       return originalJson(data);

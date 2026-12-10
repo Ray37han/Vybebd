@@ -22,6 +22,7 @@ import {
 import { productsAPI } from '../api';
 import { useCartStore } from '../store';
 import { ScrollReveal, StaggerContainer, StaggerItem } from '../components/PageTransition';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 import solarWobblerMonkeyImg from '../components/images/SOLAR_WOBBLER_MONKEY.webp';
 import solarWobblerBearImg from '../components/images/SOLAR_WOBBLER_BEAR.webp';
@@ -90,7 +91,10 @@ function FAQItem({ item, darkMode: dm }) {
 }
 
 function WobblerCard({ product, darkMode: dm, onBuy }) {
-  const imgUrl = product.images?.[0]?.urls?.medium || product.images?.[0]?.urls?.thumbnail || product.images?.[0]?.url || '';
+  const imgUrl = optimizeCloudinaryUrl(
+    product.images?.[0]?.urls?.medium || product.images?.[0]?.urls?.thumbnail || product.images?.[0]?.url || '',
+    500
+  );
   const name = product.name?.replace(/\s*\|\|\s*#\d+/g, '').replace(/\s*#\d+$/, '').trim();
   const hasDiscount = product.originalPrice && product.originalPrice > product.basePrice;
   const stock = typeof product.stock === 'number' ? product.stock : 0;
@@ -110,6 +114,7 @@ function WobblerCard({ product, darkMode: dm, onBuy }) {
             src={imgUrl}
             alt={name}
             loading="lazy"
+            decoding="async"
             className={`w-full h-full object-contain transition-transform duration-500 drop-shadow-md ${
               isOutOfStock ? 'grayscale-[40%]' : 'group-hover:scale-105'
             }`}

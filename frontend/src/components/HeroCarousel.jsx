@@ -15,9 +15,9 @@ import {
 } from 'react-icons/fi';
 
 // Curated authentic wall art & product assets
-import roomAnimeImg from './images/room-anime.png';
+import roomAnimeImg from './images/room-anime.webp';
 import movies2Img from './images/MOVIES 2.webp';
-import roomGamingImg from './images/room-gaming.png';
+import roomGamingImg from './images/room-gaming.webp';
 import solarWobblerMonkeyImg from './images/SOLAR_WOBBLER_MONKEY.webp';
 import solarWobblerBearImg from './images/SOLAR_WOBBLER_BEAR.webp';
 
@@ -110,8 +110,18 @@ const slides = [
 
 export default function HeroCarousel({ darkMode: propDarkMode }) {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [visitedSlides, setVisitedSlides] = useState(() => new Set([0]));
   const [activeWobblerIndex, setActiveWobblerIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    setVisitedSlides((prev) => {
+      if (prev.has(currentSlide)) return prev;
+      const next = new Set(prev);
+      next.add(currentSlide);
+      return next;
+    });
+  }, [currentSlide]);
 
   // Synchronized theme detection (supports prop + .dark html class)
   const [isDark, setIsDark] = useState(() => {
@@ -232,6 +242,7 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {slides.map((s, idx) => {
           const isActive = idx === currentSlide;
+          const shouldRender = isActive || visitedSlides.has(idx);
           const bgImg = s.isSpecial ? activeWobbler.image : s.image;
           return (
             <div
@@ -240,14 +251,18 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                 isActive ? 'opacity-100' : 'opacity-0'
               }`}
             >
-              <img
-                src={bgImg}
-                alt=""
-                aria-hidden="true"
-                className={`w-full h-full object-cover object-center filter blur-2xl scale-105 ${
-                  isDark ? 'opacity-20' : 'opacity-10'
-                }`}
-              />
+              {shouldRender && (
+                <img
+                  src={bgImg}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  className={`w-full h-full object-cover object-center filter blur-2xl scale-105 ${
+                    isDark ? 'opacity-20' : 'opacity-10'
+                  }`}
+                />
+              )}
             </div>
           );
         })}
@@ -453,6 +468,10 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                               <img
                                 src={s.image}
                                 alt={s.frameTitle}
+                                width="448"
+                                height="560"
+                                loading={s.id === 'anime' ? 'eager' : 'lazy'}
+                                fetchpriority={s.id === 'anime' ? 'high' : undefined}
                                 decoding="async"
                                 className="w-full h-full object-cover object-center"
                               />
@@ -516,6 +535,9 @@ export default function HeroCarousel({ darkMode: propDarkMode }) {
                         <img
                           src={activeWobbler.image}
                           alt={activeWobbler.name}
+                          width="448"
+                          height="560"
+                          loading="lazy"
                           decoding="async"
                           className="w-full h-full object-cover object-center"
                         />

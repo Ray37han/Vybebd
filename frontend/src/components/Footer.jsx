@@ -41,7 +41,7 @@ export default function Footer() {
 
           {/* ── Column 1: Shop ── */}
           <div>
-            <h4 className="text-[11px] font-bold uppercase tracking-widest mb-5" style={{ color: '#8B5CF6' }}>Shop</h4>
+            <h2 className="text-[11px] font-bold uppercase tracking-widest mb-5" style={{ color: '#8B5CF6' }}>Shop</h2>
             <ul className="space-y-0.5">
               {[
                 { label: 'All Posters',     to: '/products' },
@@ -66,7 +66,7 @@ export default function Footer() {
 
           {/* ── Column 2: Support ── */}
           <div>
-            <h4 className="text-[11px] font-bold uppercase tracking-widest mb-5" style={{ color: '#8B5CF6' }}>Support</h4>
+            <h2 className="text-[11px] font-bold uppercase tracking-widest mb-5" style={{ color: '#8B5CF6' }}>Support</h2>
             <ul className="space-y-0.5">
               {[
                 { label: 'Track My Order',     to: '/my-orders' },
@@ -91,7 +91,7 @@ export default function Footer() {
 
           {/* ── Column 3: VYBE ── */}
           <div>
-            <h4 className="text-[11px] font-bold uppercase tracking-widest mb-5" style={{ color: '#8B5CF6' }}>VYBE</h4>
+            <h2 className="text-[11px] font-bold uppercase tracking-widest mb-5" style={{ color: '#8B5CF6' }}>VYBE</h2>
             {/* Brand blurb */}
             <p className="text-[13px] leading-relaxed mb-6" style={{ color: text }}>
               Premium wall art for what you&apos;re into. Sports, anime, gaming, custom prints — made in Bangladesh.
@@ -123,7 +123,7 @@ export default function Footer() {
 
           {/* ── Column 4: Payment & Delivery ── */}
           <div>
-            <h4 className="text-[11px] font-bold uppercase tracking-widest mb-5" style={{ color: '#8B5CF6' }}>Payment &amp; Delivery</h4>
+            <h2 className="text-[11px] font-bold uppercase tracking-widest mb-5" style={{ color: '#8B5CF6' }}>Payment &amp; Delivery</h2>
 
             {/* Payment methods */}
             <div className="space-y-3 mb-6">

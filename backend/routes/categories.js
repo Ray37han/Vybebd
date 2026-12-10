@@ -10,7 +10,7 @@ const CACHE_TTL = parseInt(process.env.CACHE_TTL) || 60;
 // @route   GET /api/categories
 // @desc    Get all active categories with product counts
 // @access  Public
-router.get('/', cacheMiddleware(CACHE_TTL * 5), async (req, res) => {
+router.get('/', cacheMiddleware(CACHE_TTL), async (req, res) => {
   try {
     const categories = await Category.find({ isActive: true })
       .sort({ sortOrder: 1 })

@@ -108,6 +108,7 @@ function toDeliveryOrder(orderDoc) {
     total: Number(order.total || 0),
     products,
     adminNote: order.adminNote || '',
+    attribution: order.attribution || undefined,
     statusTimeline: Array.isArray(order.statusTimeline) ? order.statusTimeline : [],
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
@@ -188,6 +189,21 @@ function getClientIP(req) {
   );
 }
 
+function sanitizeAttribution(raw) {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const cleaned = {
+    utm_source:   String(raw.utm_source || '').trim().slice(0, 120),
+    utm_medium:   String(raw.utm_medium || '').trim().slice(0, 120),
+    utm_campaign: String(raw.utm_campaign || '').trim().slice(0, 120),
+    utm_content:  String(raw.utm_content || '').trim().slice(0, 120),
+    utm_term:     String(raw.utm_term || '').trim().slice(0, 120),
+    fbclid:       String(raw.fbclid || '').trim().slice(0, 200),
+    landingPage:  String(raw.landingPage || '').trim().slice(0, 300),
+    referrer:     String(raw.referrer || '').trim().slice(0, 300),
+  };
+  return Object.values(cleaned).some(Boolean) ? cleaned : undefined;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    PUBLIC ROUTE: Create pipeline order
    POST /api/pipeline/create
@@ -212,7 +228,9 @@ router.post('/create', orderRateLimiter, createOrderValidators, async (req, res)
       products: productsInput = [],
       deliveryCharge: deliveryChargeInput,
       browser = {},  // { fbp, fbc } from client Meta Pixel cookies
+      attribution: rawAttribution,
     } = req.body;
+    const attribution = sanitizeAttribution(rawAttribution);
 
     const qty = parseInt(quantity, 10);
     const prc = parseFloat(price);
@@ -269,6 +287,7 @@ router.post('/create', orderRateLimiter, createOrderValidators, async (req, res)
       ipAddress: ip,
       userAgent: req.headers['user-agent'] || '',
       pageUrl,
+      ...(attribution ? { attribution } : {}),
     });
 
     /* 5. Sync to Google Sheets (non-blocking) */

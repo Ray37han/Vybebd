@@ -1,3 +1,4 @@
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { FiInstagram } from 'react-icons/fi';
 import { FaFacebook } from 'react-icons/fa';
@@ -34,8 +35,33 @@ const socialPosts = [
 ];
 
 export default function InstagramFeed({ darkMode = false }) {
+  const sectionRef = useRef(null);
+  const [shouldLoadEmbeds, setShouldLoadEmbeds] = useState(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || shouldLoadEmbeds) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShouldLoadEmbeds(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldLoadEmbeds(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '300px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldLoadEmbeds]);
+
   return (
-    <section className={`py-12 sm:py-16 transition-colors duration-300 ${
+    <section
+      ref={sectionRef}
+      className={`py-12 sm:py-16 transition-colors duration-300 ${
       darkMode 
         ? 'bg-gradient-to-br from-moon-midnight/30 via-moon-space/30 to-moon-midnight/30' 
         : 'bg-white'
@@ -92,17 +118,24 @@ export default function InstagramFeed({ darkMode = false }) {
             >
               {/* Facebook Embed */}
               <div className="w-full h-[400px] sm:h-[450px] overflow-hidden">
-                <iframe
-                  src={post.embedUrl}
-                  width="100%"
-                  height="100%"
-                  style={{ border: 'none', overflow: 'hidden' }}
-                  scrolling="no"
-                  frameBorder="0"
-                  allowFullScreen={true}
-                  allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                  className="w-full h-full"
-                />
+                {shouldLoadEmbeds ? (
+                  <iframe
+                    src={post.embedUrl}
+                    title={`VYBE Facebook post ${post.id}`}
+                    loading="lazy"
+                    width="100%"
+                    height="100%"
+                    style={{ border: 'none', overflow: 'hidden' }}
+                    allowFullScreen={true}
+                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                    className="w-full h-full"
+                  />
+                ) : (
+                  <div
+                    className={`w-full h-full animate-pulse ${darkMode ? 'bg-white/5' : 'bg-gray-100'}`}
+                    aria-hidden="true"
+                  />
+                )}
               </div>
               
               {/* Hover Overlay with View on Facebook */}

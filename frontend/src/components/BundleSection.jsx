@@ -217,6 +217,7 @@ export default function BundleSection({ darkMode: propDarkMode }) {
                   <img
                     src={footballImg}
                     alt="Football Art"
+                    loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover"
                   />
@@ -232,6 +233,7 @@ export default function BundleSection({ darkMode: propDarkMode }) {
                   <img
                     src={gamesImg}
                     alt="Gaming Art"
+                    loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover"
                   />
@@ -249,6 +251,7 @@ export default function BundleSection({ darkMode: propDarkMode }) {
                   <img
                     src={animeImg}
                     alt="Anime Art"
+                    loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover"
                   />

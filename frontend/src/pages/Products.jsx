@@ -9,6 +9,7 @@ import { ScrollReveal, StaggerContainer, StaggerItem } from '../components/PageT
 import SpotlightContainer from '../components/SpotlightContainer';
 import MagneticButton from '../components/MagneticButton';
 import toast from 'react-hot-toast';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 const categories = [
   { value: '', label: '✨ All Collections', icon: '🌟' },
@@ -477,7 +478,7 @@ export default function Products() {
                             }`}
                         >
                           {s.thumbnail && (
-                            <img src={s.thumbnail} alt="" className="w-8 h-8 rounded object-cover" loading="lazy" />
+                            <img src={optimizeCloudinaryUrl(s.thumbnail, 120)} alt="" className="w-8 h-8 rounded object-cover" loading="lazy" decoding="async" />
                           )}
                           <div className="flex-1">
                             <div className="text-sm font-medium">{cleanProductName(s.name)}</div>
@@ -779,13 +780,13 @@ export default function Products() {
                                 <picture>
                                   {product.images[0]?.urls?.thumbnail && (
                                     <source
-                                      srcSet={`${product.images[0].urls.thumbnail} 600w${product.images[0].urls?.medium ? `, ${product.images[0].urls.medium} 800w` : ''}`}
+                                      srcSet={`${optimizeCloudinaryUrl(product.images[0].urls.thumbnail, 500)} 600w${product.images[0].urls?.medium ? `, ${optimizeCloudinaryUrl(product.images[0].urls.medium, 600)} 800w` : ''}`}
                                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                                       type="image/webp"
                                     />
                                   )}
                                   <img
-                                    src={product.images[0]?.urls?.thumbnail || product.images[0]?.url || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="500"%3E%3Crect fill="%230a0e27" width="400" height="500"/%3E%3Ctext fill="%23cbd5e1" x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="24"%3ENo Image%3C/text%3E%3C/svg%3E'}
+                                    src={optimizeCloudinaryUrl(product.images[0]?.urls?.thumbnail || product.images[0]?.url, 500) || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="500"%3E%3Crect fill="%230a0e27" width="400" height="500"/%3E%3Ctext fill="%23cbd5e1" x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="24"%3ENo Image%3C/text%3E%3C/svg%3E'}
                                     alt={product.name}
                                     loading="lazy"
                                     decoding="async"

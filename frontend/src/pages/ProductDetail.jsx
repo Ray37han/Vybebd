@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FiShoppingCart, FiHeart, FiStar, FiX, FiZoomIn, FiImage, FiSun, FiTag, FiInfo, FiAlertTriangle, FiCheck, FiAlertCircle, FiCheckCircle, FiHome } from 'react-icons/fi';
 import { productsAPI, cartAPI } from '../api';
 import { useAuthStore, useCartStore } from '../store';
-import { useAnalytics } from '../context/AnalyticsContext';
 import { ScrollReveal } from '../components/PageTransition';
 import LoadingStore from '../components/LoadingStore';
 import { HeartButton } from '../components/AnimatedIcon';
@@ -16,6 +15,7 @@ import WobblerExtras from '../components/WobblerExtras';
 import CompleteYourSpace from '../components/CompleteYourSpace';
 import toast from 'react-hot-toast';
 import { trackViewContent, trackAddToCart as pixelTrackAddToCart } from '../utils/metaPixel';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 // ── Product UI Configuration (module-level) ───────────────────────────────────────
 // Controls which variation selectors appear in ProductDetail based on product type.
@@ -66,7 +66,6 @@ export default function ProductDetail() {
   const priceRef = useRef(null); // For StickyAddToCart IntersectionObserver
   const { isAuthenticated } = useAuthStore();
   const addToCart = useCartStore((state) => state.addItem);
-  const { trackEvent } = useAnalytics();
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme');
@@ -95,13 +94,7 @@ export default function ProductDetail() {
       const response = await productsAPI.getOne(id);
       const productData = response.data || response;
       setProduct(productData);
-      // Internal analytics
-      trackEvent('product_view', {
-        productId: productData._id,
-        productName: productData.name,
-        productCategory: productData.category,
-      });
-      // Meta Pixel ViewContent
+      // Meta Pixel ViewContent + server CAPI/analytics relay
       trackViewContent(productData);
     } catch (error) {
       toast.error('Product not found');
@@ -136,19 +129,9 @@ export default function ProductDetail() {
         _id: Date.now().toString(),
       });
 
-      // Internal analytics
-      trackEvent('add_to_cart', {
-        productId: product._id,
-        productName: product.name,
-        productCategory: product.category,
-        quantity,
-        price: product.basePrice,
-      });
+      // Meta Pixel AddToCart + server CAPI/analytics relay (debounce-guarded, exact variant price)
+      pixelTrackAddToCart(product, quantity, currentPrice);
 
-      // Meta Pixel AddToCart (debounce-guarded)
-      pixelTrackAddToCart(product, quantity);
-
-      console.log('Added to local cart');
       toast.success(<span><FiCheckCircle className="inline mr-2" /> Added to cart!</span>);
 
       // Then sync with backend if authenticated (don't block on this)
@@ -163,7 +146,6 @@ export default function ProductDetail() {
 
         try {
           await cartAPI.add(cartItem);
-          console.log('Synced with backend');
         } catch (apiError) {
           console.warn('Failed to sync with backend, but item is in local cart:', apiError);
           // Don't show error to user - local cart is updated successfully
@@ -343,7 +325,7 @@ export default function ProductDetail() {
               onClick={() => setIsZoomed(true)}
             >
               <img
-                src={product.images[selectedImage]?.urls?.large || product.images[selectedImage]?.url}
+                src={optimizeCloudinaryUrl(product.images[selectedImage]?.urls?.large || product.images[selectedImage]?.url, 1200)}
                 alt={product.name}
                 loading="eager"
                 fetchpriority="high"
@@ -375,7 +357,7 @@ export default function ProductDetail() {
                       selectedImage === idx ? 'ring-2 ring-vybe-purple' : ''
                     }`}
                   >
-                    <img src={img.urls?.thumbnail || img.url} alt={`${product.name} — view ${idx + 1}`} loading="lazy" className="w-full h-20 object-cover" />
+                    <img src={optimizeCloudinaryUrl(img.urls?.thumbnail || img.url, 200)} alt={`${product.name} — view ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-20 object-cover" />
                   </button>
                 ))}
               </div>
@@ -836,6 +818,7 @@ export default function ProductDetail() {
           >
             <button
               onClick={() => setIsZoomed(false)}
+              aria-label="Close zoom modal"
               className="absolute top-4 right-4 z-50 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white p-3 rounded-full transition-all"
             >
               <FiX className="w-6 h-6" />
@@ -854,6 +837,7 @@ export default function ProductDetail() {
                       e.stopPropagation();
                       setSelectedImage(selectedImage - 1);
                     }}
+                    aria-label="Previous image"
                     className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white p-4 rounded-full transition-all z-50"
                   >
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -867,6 +851,7 @@ export default function ProductDetail() {
                       e.stopPropagation();
                       setSelectedImage(selectedImage + 1);
                     }}
+                    aria-label="Next image"
                     className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white p-4 rounded-full transition-all z-50"
                   >
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -885,7 +870,7 @@ export default function ProductDetail() {
               onClick={(e) => e.stopPropagation()}
             >
               <img
-                src={product.images[selectedImage]?.urls?.full || product.images[selectedImage]?.url}
+                src={optimizeCloudinaryUrl(product.images[selectedImage]?.urls?.full || product.images[selectedImage]?.url, 1600)}
                 alt={product.name}
                 decoding="async"
                 className="max-w-full max-h-full object-contain rounded-lg"
@@ -916,7 +901,7 @@ export default function ProductDetail() {
                         : 'opacity-60 hover:opacity-100'
                     }`}
                   >
-                    <img src={img.urls?.thumbnail || img.url} alt={`${product.name} — image ${idx + 1}`} className="w-full h-full object-cover" />
+                    <img src={optimizeCloudinaryUrl(img.urls?.thumbnail || img.url, 200)} alt={`${product.name} — image ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>

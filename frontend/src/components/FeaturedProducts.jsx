@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { FiShoppingCart, FiStar, FiZap } from 'react-icons/fi';
 import { featuredPostersAPI } from '../api';
 import LoadingStore from './LoadingStore';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 /**
  * FeaturedProducts - Trending Now section, controlled from admin dashboard
@@ -130,10 +131,11 @@ export default function FeaturedProducts({ darkMode = false }) {
             const product = poster.productId;
             const productId = product?._id;
             const name = cleanName(product?.name || poster.title);
-            const image =
+            const rawImage =
               product?.images?.[0]?.urls?.thumbnail ||
               product?.images?.[0]?.url ||
               poster.image;
+            const image = optimizeCloudinaryUrl(rawImage, 500);
             const basePrice = product?.basePrice ?? poster.basePrice;
             const originalPrice =
               product?.originalPrice ??
@@ -183,6 +185,7 @@ export default function FeaturedProducts({ darkMode = false }) {
                         src={image}
                         alt={name}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-105"
                       />
 

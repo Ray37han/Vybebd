@@ -4,6 +4,7 @@ import { FiShoppingCart, FiUser, FiMenu, FiX, FiLogOut, FiPackage, FiMoon, FiSun
 import { useAuthStore, useCartStore } from '../store';
 import { authAPI, productsAPI } from '../api';
 import toast from 'react-hot-toast';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 // ─── Category images (same as CollectionGrid / Shop by Passion) ───────────────
 import footballImg    from './images/FOOTBALL.webp';
@@ -233,10 +234,8 @@ export default function NavbarOptimized() {
   const previewItem = hoveredItem || allItems[0];
 
   return (
-    <nav
+    <header
       className={`fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ${navBg}`}
-      role="navigation"
-      aria-label="Main navigation"
     >
       <div className="max-w-[1200px] mx-auto px-5 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-[52px] md:h-[60px]">
@@ -513,7 +512,7 @@ export default function NavbarOptimized() {
                           dk ? 'hover:bg-white/[0.05] text-[#B0ACBE]' : 'hover:bg-black/[0.04] text-[#424245]'
                         }`}
                       >
-                        {p.thumbnail && <img src={p.thumbnail} alt="" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" loading="lazy" />}
+                        {p.thumbnail && <img src={optimizeCloudinaryUrl(p.thumbnail, 120)} alt="" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" loading="lazy" decoding="async" />}
                         <div className="flex-1 min-w-0">
                           <div className="text-[13px] font-medium truncate">{cleanName(p.name)}</div>
                           <div className={`text-[11px] ${dk ? 'text-[#6B6B7A]' : 'text-[#86868B]'}`}>{p.category}</div>
@@ -694,7 +693,7 @@ export default function NavbarOptimized() {
                       dk ? 'bg-white/[0.04] border-white/10 text-white' : 'bg-black/[0.02] border-black/10 text-gray-900'
                     }`}
                   >
-                    <img src={item.img} alt={item.label} className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+                    <img src={item.img} alt={item.label} loading="lazy" decoding="async" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-[13px]">{item.label}</span>
@@ -774,7 +773,7 @@ export default function NavbarOptimized() {
           </div>
         </div>
       </div>
-    </nav>
+    </header>
   );
 }
 

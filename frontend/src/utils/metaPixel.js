@@ -1,27 +1,67 @@
 /**
- * metaPixel.js — Meta Pixel (client-side) utility for vybebd.store
+ * metaPixel.js — Unified Meta Pixel (client) + CAPI relay for vybebd.store
  *
  * Features:
- *  - Async pixel initialisation (non-blocking)
- *  - SPA-safe PageView (fires once per pathname, not on re-renders)
- *  - Deterministic event_id for server-side deduplication with CAPI
- *  - AddToCart / Purchase debounce guards to prevent double-fires
- *  - Browser context extractor (_fbp, _fbc cookies)
- *
- * NEVER import from VITE_META_PIXEL_ID if the var is missing — the
- * snippet silently no-ops so the rest of the app continues to work.
+ *  - Async Pixel initialization with reliable ID resolution
+ *  - SPA-safe PageView (fires once per pathname)
+ *  - Unified trackEvent(eventName, eventData, options) generating a shared event_id
+ *    for browser fbq(..., { eventID }) + POST /api/analytics/event deduplication
+ *  - Reads _fbp / _fbc cookies (falls back to attribution.fbclid for _fbc)
+ *  - Attaches persistent UTM/fbclid attribution to every server event
  */
 
+import { getAttribution } from './attribution';
+
 /* ─── Config ──────────────────────────────────────────────────────────────── */
-const PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || '';
+const FALLBACK_PIXEL_ID = '1246045817654160';
+const ENV_PIXEL_ID = (import.meta.env.VITE_META_PIXEL_ID || '').trim();
+const PIXEL_ID = ENV_PIXEL_ID || FALLBACK_PIXEL_ID;
+
+const PRODUCTION_API_URL = 'https://vybe-backend-93eu.onrender.com/api';
+
+function resolveApiBase() {
+  if (import.meta.env.PROD) {
+    return PRODUCTION_API_URL;
+  }
+  const envUrl = (import.meta.env.VITE_API_URL || '').trim();
+  if (!envUrl || envUrl.startsWith('/')) {
+    return 'http://localhost:5001/api';
+  }
+  return envUrl;
+}
+
+const API_BASE = resolveApiBase();
 
 /* ─── Internal state ──────────────────────────────────────────────────────── */
 let _initialized = false;
-let _lastPageViewPath = null; // SPA dedup guard
+let _lastPageViewPath = null;
 
 // Debounce / fired-once guards
-const _firedPurchase = new Set();   // key: event_id
-const _firedAddToCart = new Set();  // key: `${productId}_${timestamp_bucket}`
+const _firedPurchase = new Set();
+const _firedAddToCart = new Set();
+
+/* ─── Helpers ─────────────────────────────────────────────────────────────── */
+export function generateEventId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `evt_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+}
+
+function sendServerAnalyticsEvent(body) {
+  if (typeof fetch === 'undefined') return;
+  try {
+    fetch(`${API_BASE}/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      keepalive: true,
+      body: JSON.stringify(body),
+    }).catch(() => {});
+  } catch {
+    // Non-blocking: analytics never breaks storefront UX
+  }
+}
 
 /* ─── Init ────────────────────────────────────────────────────────────────── */
 /**
@@ -29,7 +69,11 @@ const _firedAddToCart = new Set();  // key: `${productId}_${timestamp_bucket}`
  * Safe to call multiple times — idempotent.
  */
 export function initMetaPixel() {
-  if (_initialized || !PIXEL_ID) return;
+  if (typeof window === 'undefined' || _initialized) return;
+  if (!ENV_PIXEL_ID && import.meta.env.DEV) {
+    console.warn('[MetaPixel] VITE_META_PIXEL_ID is missing — using fallback Pixel ID.');
+  }
+  if (!PIXEL_ID) return;
   _initialized = true;
 
   /* eslint-disable */
@@ -59,73 +103,120 @@ export function initMetaPixel() {
   window.fbq('init', PIXEL_ID);
 }
 
-/* ─── SPA PageView ────────────────────────────────────────────────────────── */
-/**
- * Fire PageView exactly once per unique pathname.
- * Call this inside a useEffect that depends on location.pathname.
- *
- * @param {string} pathname - current window.location.pathname
- */
-export function trackPageView(pathname) {
-  if (!window.fbq || !PIXEL_ID) return;
-  if (_lastPageViewPath === pathname) return; // prevent re-render duplicates
-  _lastPageViewPath = pathname;
-  window.fbq('track', 'PageView');
-}
-
-/* ─── Generic event wrapper ───────────────────────────────────────────────── */
-/**
- * @param {string}      eventName - Standard or custom Meta event name
- * @param {object}      data      - Event payload
- * @param {string|null} eventId   - Deduplication ID to match CAPI server event
- */
-export function trackEvent(eventName, data = {}, eventId = null) {
-  if (!window.fbq || !PIXEL_ID) return;
-  const options = eventId ? { eventID: eventId } : {};
-  window.fbq('track', eventName, data, options);
-}
-
 /* ─── Browser context helper ──────────────────────────────────────────────── */
 /**
- * Returns { fbp, fbc } from Meta first-party cookies.
- * Forward to backend so CAPI can use them for event matching.
+ * Returns { fbp, fbc } from Meta first-party cookies, building _fbc from stored
+ * fbclid if the cookie is not yet set.
  */
 export function getMetaBrowserContext() {
+  if (typeof document === 'undefined') return { fbp: '', fbc: '' };
+
   const cookies = document.cookie.split(';').reduce((acc, c) => {
-    const [k, v] = c.trim().split('=');
-    if (k) acc[k] = v || '';
+    const idx = c.indexOf('=');
+    if (idx > 0) {
+      const k = c.slice(0, idx).trim();
+      const v = c.slice(idx + 1).trim();
+      if (k) acc[k] = v;
+    }
     return acc;
   }, {});
+
+  let fbc = cookies._fbc || '';
+  if (!fbc) {
+    const attr = getAttribution();
+    if (attr?.fbclid) {
+      fbc = `fb.1.${attr.capturedAt || Date.now()}.${attr.fbclid}`;
+    }
+  }
+
   return {
-    fbp: cookies['_fbp'] || '',
-    fbc: cookies['_fbc'] || '',
+    fbp: cookies._fbp || '',
+    fbc,
   };
 }
 
-/* ─── Payload formatters ──────────────────────────────────────────────────── */
+/* ─── Unified event wrapper ───────────────────────────────────────────────── */
 /**
- * Standard product payload for ViewContent / AddToCart
+ * Fires a browser Meta Pixel event AND relays matching event_id + fbp/fbc +
+ * attribution to POST /api/analytics/event for CAPI deduplication.
+ *
+ * @param {string} eventName
+ * @param {object} eventData
+ * @param {object|string|null} optionsOrEventId - { eventId, skipServer, internalEvent } or legacy string eventId
  */
+export function trackEvent(eventName, eventData = {}, optionsOrEventId = {}) {
+  if (typeof window === 'undefined') return null;
+
+  if (!_initialized) {
+    initMetaPixel();
+  }
+
+  const opts =
+    typeof optionsOrEventId === 'string'
+      ? { eventId: optionsOrEventId }
+      : optionsOrEventId || {};
+
+  const eventId = opts.eventId || generateEventId();
+
+  if (window.fbq && PIXEL_ID) {
+    window.fbq('track', eventName, eventData, { eventID: eventId });
+  }
+
+  if (!opts.skipServer) {
+    const { fbp, fbc } = getMetaBrowserContext();
+    const attribution = getAttribution();
+    let sessionId;
+    try {
+      sessionId = window.sessionStorage.getItem('vybe_sid') || undefined;
+    } catch {
+      sessionId = undefined;
+    }
+
+    sendServerAnalyticsEvent({
+      event_id: eventId,
+      event_name: eventName,
+      event_source_url: window.location.href,
+      fbp,
+      fbc,
+      attribution,
+      payload: eventData,
+      ...(sessionId ? { sessionId } : {}),
+      ...(opts.internalEvent || {}),
+    });
+  }
+
+  return eventId;
+}
+
+/* ─── SPA PageView ────────────────────────────────────────────────────────── */
+export function trackPageView(pathname) {
+  if (typeof window === 'undefined' || !PIXEL_ID) return;
+  if (_lastPageViewPath === pathname) return;
+  _lastPageViewPath = pathname;
+  trackEvent('PageView', {});
+}
+
+/* ─── Payload formatters ──────────────────────────────────────────────────── */
 export function formatProductPayload(product, quantity = 1) {
   const id = String(product?._id || product?.id || product?.sku || '');
   const name = product?.name || product?.title || '';
   const price = Number(product?.price || product?.discountPrice || product?.basePrice || 0);
+  const qty = Number(quantity) || 1;
   return {
-    content_ids: [id],
+    content_ids: [id].filter(Boolean),
     content_name: name,
     content_type: 'product',
     currency: 'BDT',
-    value: price * Number(quantity),
-    contents: [{ id, quantity: Number(quantity), item_price: price }],
+    value: price * qty,
+    contents: [{ id, quantity: qty, item_price: price }],
   };
 }
 
-/**
- * Cart payload for InitiateCheckout
- */
 export function formatCartPayload(items = [], total = 0) {
   return {
-    content_ids: items.map((i) => String(i.product?._id || i.product?.id || '')),
+    content_ids: items
+      .map((i) => String(i.product?._id || i.product?.id || ''))
+      .filter(Boolean),
     content_type: 'product',
     currency: 'BDT',
     value: Number(total),
@@ -138,12 +229,11 @@ export function formatCartPayload(items = [], total = 0) {
   };
 }
 
-/**
- * Purchase payload
- */
 export function formatPurchasePayload(orderId, products = [], total = 0, currency = 'BDT') {
   return {
-    content_ids: products.map((p) => String(p.productId || p.id || '')),
+    content_ids: products
+      .map((p) => String(p.productId || p.id || ''))
+      .filter(Boolean),
     content_type: 'product',
     currency,
     value: Number(total),
@@ -157,52 +247,69 @@ export function formatPurchasePayload(orderId, products = [], total = 0, currenc
 }
 
 /* ─── Deduplication-safe event wrappers ───────────────────────────────────── */
-
-/**
- * ViewContent — deterministic event_id for CAPI dedup.
- */
 export function trackViewContent(product) {
-  const eventId = `view_${String(product?._id || product?.id || Date.now())}`;
-  trackEvent('ViewContent', formatProductPayload(product, 1), eventId);
+  if (!product) return;
+  trackEvent('ViewContent', formatProductPayload(product, 1), {
+    internalEvent: {
+      eventType: 'product_view',
+      productId: product._id || product.id,
+      productName: product.name,
+      productCategory: product.category,
+      price: Number(product.basePrice || 0),
+    },
+  });
 }
 
-/**
- * AddToCart — 2s time-bucket dedup prevents rapid double-clicks.
- */
-export function trackAddToCart(product, quantity = 1) {
+export function trackAddToCart(product, quantity = 1, unitPrice) {
+  if (!product) return;
   const bucket = Math.floor(Date.now() / 2000);
-  const guardKey = `${String(product?._id || product?.id)}_${bucket}`;
+  const guardKey = `${String(product._id || product.id)}_${bucket}`;
   if (_firedAddToCart.has(guardKey)) return;
   _firedAddToCart.add(guardKey);
   setTimeout(() => _firedAddToCart.delete(guardKey), 4000);
 
-  const eventId = `atc_${String(product?._id || product?.id)}_${Date.now()}`;
-  trackEvent('AddToCart', formatProductPayload(product, quantity), eventId);
+  const resolvedPrice = Number(unitPrice ?? product.price ?? product.basePrice ?? 0);
+  trackEvent(
+    'AddToCart',
+    formatProductPayload({ ...product, price: resolvedPrice }, quantity),
+    {
+      internalEvent: {
+        eventType: 'add_to_cart',
+        productId: product._id || product.id,
+        productName: product.name,
+        productCategory: product.category,
+        quantity: Number(quantity) || 1,
+        price: resolvedPrice,
+      },
+    }
+  );
 }
 
-/**
- * InitiateCheckout — fires on checkout page mount.
- */
 export function trackInitiateCheckout(items = [], total = 0) {
-  trackEvent('InitiateCheckout', formatCartPayload(items, total), null);
+  trackEvent('InitiateCheckout', formatCartPayload(items, total));
 }
 
 /**
  * Purchase — deterministic event_id: `purchase_${orderId}`.
- * MUST match the event_id used in backend metaCapi.js.
- * sessionStorage guard prevents re-fire on page refresh.
+ * Matches backend metaCapi.js sendCapiPurchase (skipServer avoids double CAPI).
  */
 export function trackPurchase(orderId, products = [], total = 0) {
   if (!orderId) return;
 
   const eventId = `purchase_${orderId}`;
 
-  // sessionStorage guard — persists across React re-renders, clears per tab
-  if (sessionStorage.getItem(eventId)) return;
+  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(eventId)) return;
   if (_firedPurchase.has(eventId)) return;
 
   _firedPurchase.add(eventId);
-  sessionStorage.setItem(eventId, '1');
+  try {
+    sessionStorage.setItem(eventId, '1');
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
 
-  trackEvent('Purchase', formatPurchasePayload(orderId, products, total), eventId);
+  trackEvent('Purchase', formatPurchasePayload(orderId, products, total), {
+    eventId,
+    skipServer: true,
+  });
 }

@@ -8,7 +8,7 @@ const router = express.Router();
 
 // Cache TTL from env or default 60s
 const CACHE_TTL = parseInt(process.env.CACHE_TTL) || 60;
-const CACHE_TTL_SINGLE = parseInt(process.env.CACHE_TTL_SINGLE) || 120;
+const CACHE_TTL_SINGLE = parseInt(process.env.CACHE_TTL_SINGLE) || 60;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ENHANCED PRODUCT LISTING WITH NORMALIZED FILTERS

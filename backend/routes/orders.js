@@ -37,7 +37,18 @@ router.post('/',
   try {
     session.startTransaction();
 
-    const { items, shippingAddress, paymentMethod, paymentInfo, orderNotes } = req.body;
+    const { items, shippingAddress, paymentMethod, paymentInfo, orderNotes, attribution: rawAttribution } = req.body;
+    const attribution = rawAttribution && typeof rawAttribution === 'object' ? {
+      utm_source:   String(rawAttribution.utm_source || '').trim().slice(0, 120),
+      utm_medium:   String(rawAttribution.utm_medium || '').trim().slice(0, 120),
+      utm_campaign: String(rawAttribution.utm_campaign || '').trim().slice(0, 120),
+      utm_content:  String(rawAttribution.utm_content || '').trim().slice(0, 120),
+      utm_term:     String(rawAttribution.utm_term || '').trim().slice(0, 120),
+      fbclid:       String(rawAttribution.fbclid || '').trim().slice(0, 200),
+      landingPage:  String(rawAttribution.landingPage || '').trim().slice(0, 300),
+      referrer:     String(rawAttribution.referrer || '').trim().slice(0, 300),
+    } : null;
+    const hasAttribution = attribution && Object.values(attribution).some(Boolean);
 
     if (!items || items.length === 0) {
       await session.abortTransaction();
@@ -89,6 +100,7 @@ router.post('/',
       paymentMethod,
       paymentInfo: paymentInfo || { status: 'pending' },
       notes: orderNotes || '',
+      ...(hasAttribution ? { attribution } : {}),
       hasCustomItems,
       orderStatus: hasCustomItems ? 'pending_admin_review' : 'pending',
     };

@@ -3,39 +3,34 @@
  *
  * Handles server-side event firing for vybebd.store.
  * Tokens NEVER leave the backend. All PII is SHA-256 hashed before sending.
- *
- * Deduplication contract:
- *   event_id MUST match the client Pixel event_id exactly.
- *   Format: `purchase_${orderId}` (e.g. purchase_VYBE-20260923-0001)
- *
- * Supported events:
- *   - Purchase  (fired from pipeline.js after successful order creation)
- *
- * Env vars required (backend/.env):
- *   META_PIXEL_ID          — your Pixel / Dataset ID
- *   META_ACCESS_TOKEN      — System User token (never expose to frontend)
- *   META_TEST_EVENT_CODE   — (optional) for Events Manager test-events tool
+ * Outbound requests use an AbortController 4000 ms timeout and non-fatal
+ * try/catch handling so Meta latency/errors never delay checkout responses.
  */
 
 import crypto from 'crypto';
 
-const PIXEL_ID       = process.env.META_PIXEL_ID;
-const ACCESS_TOKEN   = process.env.META_ACCESS_TOKEN;
-const TEST_EVENT_CODE = process.env.META_TEST_EVENT_CODE || '';
-const API_VERSION    = 'v20.0';
-const CAPI_URL       = `https://graph.facebook.com/${API_VERSION}/${PIXEL_ID}/events`;
+const API_VERSION = 'v20.0';
+const CAPI_TIMEOUT_MS = 4000;
+
+function getCapiConfig() {
+  const pixelId = (process.env.META_PIXEL_ID || '').trim();
+  const accessToken = (process.env.META_ACCESS_TOKEN || '').trim();
+  const testEventCode = (process.env.META_TEST_EVENT_CODE || '').trim();
+  return {
+    pixelId,
+    accessToken,
+    testEventCode,
+    url: pixelId ? `https://graph.facebook.com/${API_VERSION}/${pixelId}/events` : '',
+  };
+}
 
 /* ─── Hashing ─────────────────────────────────────────────────────────────── */
-function sha256(value) {
+export function sha256(value) {
   return crypto.createHash('sha256').update(String(value).trim().toLowerCase()).digest('hex');
 }
 
 /**
  * Normalise a Bangladeshi mobile number to international format without `+`.
- * Inputs handled:
- *   01XXXXXXXXX  → 8801XXXXXXXXX
- *   +8801XXXXXXXXX → 8801XXXXXXXXX
- *   8801XXXXXXXXX  → 8801XXXXXXXXX (unchanged)
  */
 function normaliseBDPhone(phone = '') {
   const raw = String(phone).replace(/\s+/g, '').replace(/^\+/, '');
@@ -47,11 +42,6 @@ function normaliseBDPhone(phone = '') {
 /**
  * Build user_data payload from order.
  * All PII fields are SHA-256 hashed as required by Meta.
- *
- * @param {object} order    - PipelineOrder document (plain object)
- * @param {string} clientIp - Forwarded client IP from original request
- * @param {string} userAgent
- * @param {object} browser  - { fbp, fbc } from client (optional)
  */
 function buildUserData(order, clientIp = '', userAgent = '', browser = {}) {
   const userData = {
@@ -66,7 +56,6 @@ function buildUserData(order, clientIp = '', userAgent = '', browser = {}) {
     userData.em = [sha256(order.email)];
   }
   if (order.customerName) {
-    // Split name into fn / ln (best-effort)
     const parts = String(order.customerName).trim().split(/\s+/);
     userData.fn = [sha256(parts[0] || '')];
     if (parts.length > 1) {
@@ -76,32 +65,51 @@ function buildUserData(order, clientIp = '', userAgent = '', browser = {}) {
   if (browser.fbp) userData.fbp = browser.fbp;
   if (browser.fbc) userData.fbc = browser.fbc;
 
-  // Country code for BD
   userData.country = [sha256('bd')];
 
   return userData;
 }
 
-/* ─── Purchase event ──────────────────────────────────────────────────────── */
-/**
- * Send a Purchase CAPI event.
- *
- * event_id = `purchase_${order.orderId}`   ← must match client Pixel eventID
- *
- * @param {object} order      - PipelineOrder plain object
- * @param {object} options    - { clientIp, userAgent, browser: { fbp, fbc } }
- */
-export async function sendCapiPurchase(order, options = {}) {
-  if (!PIXEL_ID || !ACCESS_TOKEN) {
+/* ─── Non-blocking HTTP sender with 4000ms AbortController timeout ────────── */
+async function postToMetaCapi(body, label = 'Event') {
+  const { pixelId, accessToken, testEventCode, url } = getCapiConfig();
+  if (!pixelId || !accessToken) {
     if (process.env.NODE_ENV !== 'production') {
-      console.warn('[CAPI] META_PIXEL_ID or META_ACCESS_TOKEN not set — skipping CAPI.');
+      console.warn(`[CAPI] META_PIXEL_ID or META_ACCESS_TOKEN not set — skipping ${label}.`);
     }
     return;
   }
 
+  const payload = testEventCode ? { ...body, test_event_code: testEventCode } : body;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CAPI_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(`${url}?access_token=${accessToken}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    const json = await res.json();
+    if (!res.ok) {
+      console.error(`[CAPI] ${label} error:`, JSON.stringify(json));
+    } else if (process.env.NODE_ENV !== 'production' || label.startsWith('Purchase')) {
+      console.log(`[CAPI] ${label} sent — events_received=${json.events_received ?? '?'}`);
+    }
+  } catch (err) {
+    const reason = err?.name === 'AbortError' ? `timeout after ${CAPI_TIMEOUT_MS}ms` : err.message;
+    console.error(`[CAPI] ${label} failed (${reason})`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ─── Purchase event ──────────────────────────────────────────────────────── */
+export async function sendCapiPurchase(order, options = {}) {
   const { clientIp = '', userAgent = '', browser = {} } = options;
 
-  // Build contents array from order.products (normalised)
   const products = Array.isArray(order.products) && order.products.length > 0
     ? order.products
     : [{ productId: order.productId || '', quantity: order.quantity || 1, price: order.price || 0 }];
@@ -117,9 +125,8 @@ export async function sendCapiPurchase(order, options = {}) {
     value: Number(order.total || 0),
     order_id: String(order.orderId),
     content_type: 'product',
-    content_ids: contents.map((c) => c.id),
+    content_ids: contents.map((c) => c.id).filter(Boolean),
     contents,
-    // Payment method context (custom)
     payment_method: order.paymentMethod || '',
   };
 
@@ -128,48 +135,16 @@ export async function sendCapiPurchase(order, options = {}) {
     event_time: Math.floor(Date.now() / 1000),
     action_source: 'website',
     event_source_url: order.pageUrl || 'https://vybebd.store/checkout',
-    event_id: `purchase_${order.orderId}`,   // ← deterministic dedup ID
+    event_id: `purchase_${order.orderId}`,
     user_data: buildUserData(order, clientIp, userAgent, browser),
     custom_data: customData,
   };
 
-  const body = {
-    data: [event],
-  };
-  if (TEST_EVENT_CODE) {
-    body.test_event_code = TEST_EVENT_CODE;
-  }
-
-  try {
-    const res = await fetch(`${CAPI_URL}?access_token=${ACCESS_TOKEN}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    const json = await res.json();
-
-    if (!res.ok) {
-      console.error('[CAPI] Purchase event error:', JSON.stringify(json));
-    } else {
-      console.log(`[CAPI] Purchase sent — orderId=${order.orderId} events_received=${json.events_received ?? '?'}`);
-    }
-  } catch (err) {
-    // Non-fatal — never block the order response
-    console.error('[CAPI] Network error sending Purchase event:', err.message);
-  }
+  await postToMetaCapi({ data: [event] }, `Purchase orderId=${order.orderId}`);
 }
 
-/**
- * Generic CAPI event sender for future events (ViewContent, AddToCart, etc.)
- * Can be used by any route that needs server-side signals.
- *
- * @param {string} eventName
- * @param {object} eventData  - { userData, customData, eventSourceUrl, eventId, actionSource }
- */
+/* ─── Generic CAPI event sender (PageView, ViewContent, AddToCart, etc.) ─── */
 export async function sendCapiEvent(eventName, eventData = {}) {
-  if (!PIXEL_ID || !ACCESS_TOKEN) return;
-
   const event = {
     event_name: eventName,
     event_time: Math.floor(Date.now() / 1000),
@@ -180,20 +155,5 @@ export async function sendCapiEvent(eventName, eventData = {}) {
   };
   if (eventData.eventId) event.event_id = eventData.eventId;
 
-  const body = { data: [event] };
-  if (TEST_EVENT_CODE) body.test_event_code = TEST_EVENT_CODE;
-
-  try {
-    const res = await fetch(`${CAPI_URL}?access_token=${ACCESS_TOKEN}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      console.error(`[CAPI] ${eventName} error:`, JSON.stringify(json));
-    }
-  } catch (err) {
-    console.error(`[CAPI] ${eventName} network error:`, err.message);
-  }
+  await postToMetaCapi({ data: [event] }, eventName);
 }

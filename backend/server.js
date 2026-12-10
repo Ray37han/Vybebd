@@ -154,6 +154,18 @@ io.on('connection', (socket) => {
   });
 });
 
+// DB-independent health check (placed before rate limiter so uptime monitors never throttle)
+app.get('/api/health', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    status: 'ok',
+    uptime: process.uptime(),
+    message: 'VYBE API is running',
+    emailConfigured: !!process.env.EMAIL_USER && !!process.env.EMAIL_PASS,
+    timestamp: new Date().toISOString()
+  });
+});
+
 app.use('/api/', generalLimiter);
 
 // Compression middleware - must come before routes
@@ -219,16 +231,6 @@ if (process.env.NODE_ENV !== 'production') {
     });
   });
 }
-
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'ok', 
-    message: 'VYBE API is running',
-    emailConfigured: !!process.env.EMAIL_USER && !!process.env.EMAIL_PASS,
-    timestamp: new Date().toISOString()
-  });
-});
 
 // API Routes
 app.use('/api/auth', authRoutes);

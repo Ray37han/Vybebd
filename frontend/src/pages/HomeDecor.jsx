@@ -6,6 +6,7 @@ import { FiShoppingCart, FiArrowRight, FiStar, FiPackage, FiShield, FiTruck, FiA
 import { productsAPI } from '../api';
 import { useCartStore } from '../store';
 import { ScrollReveal, StaggerContainer, StaggerItem } from '../components/PageTransition';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 // Sub-category pill definitions
 const SUB_CATEGORIES = [
@@ -467,11 +468,13 @@ export default function HomeDecor() {
 // ── HomeDecorCard ────────────────────────────────────────────────────────────
 function HomeDecorCard({ product, darkMode: dm, onBuyNow }) {
   const [isHovered, setIsHovered] = useState(false);
-  const imgUrl =
+  const imgUrl = optimizeCloudinaryUrl(
     product.images?.[0]?.urls?.medium ||
     product.images?.[0]?.urls?.thumbnail ||
     product.images?.[0]?.url ||
-    '';
+    '',
+    500
+  );
   const name = cleanProductName(product.name);
   const hasDiscount = product.originalPrice && product.originalPrice > product.basePrice;
 
@@ -489,6 +492,7 @@ function HomeDecorCard({ product, darkMode: dm, onBuyNow }) {
             src={imgUrl}
             alt={name}
             loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (

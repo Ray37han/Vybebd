@@ -63,6 +63,7 @@ export default function CustomPosterChapter({ darkMode = true }) {
                   <img
                     src={geminiImg}
                     alt="Custom Poster Printing Preview"
+                    loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover"
                   />

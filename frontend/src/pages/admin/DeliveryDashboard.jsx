@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
 import {
   FiCheckCircle,
   FiChevronLeft,
@@ -703,6 +701,11 @@ export default function DeliveryDashboard() {
       if (!node) {
         throw new Error('Invoice container not ready');
       }
+
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]);
 
       const canvas = await html2canvas(node, {
         scale: 2,

@@ -14,21 +14,13 @@ export default defineConfig({
         entryFileNames: `assets/[name]-[hash]-v2.js`,
         chunkFileNames: `assets/[name]-[hash]-v2.js`,
         assetFileNames: `assets/[name]-[hash]-v2.[ext]`,
-        manualChunks: {
-          // Core React runtime — cached across all pages
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          // Animation library — large, changes rarely
-          'vendor-framer': ['framer-motion'],
-          // State + utilities
-          'vendor-state': ['zustand'],
-          // Icon library
-          'vendor-icons': ['react-icons'],
-          // Firebase — only needed for auth pages
-          'vendor-firebase': ['firebase/app', 'firebase/auth'],
-          // Charts — isolated, only loaded when admin analytics is visited
-          'vendor-charts': ['recharts'],
-          // PDF / canvas export — isolated, only loaded for invoice/label generation
-          'vendor-export': ['jspdf', 'html2canvas'],
+        manualChunks(id) {
+          if (id.includes('\0') || !id.includes('node_modules')) return;
+          if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react-router')) return 'vendor-react';
+          if (id.includes('/node_modules/framer-motion/')) return 'vendor-framer';
+          if (id.includes('/node_modules/zustand/')) return 'vendor-state';
+          if (id.includes('/node_modules/react-icons/')) return 'vendor-icons';
+          if (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/')) return 'vendor-firebase';
         },
       }
     }

@@ -120,6 +120,16 @@ const pipelineOrderSchema = new mongoose.Schema(
     ipAddress: { type: String, trim: true, default: '' },
     userAgent: { type: String, trim: true, default: '' },
     pageUrl:   { type: String, trim: true, default: '' },
+    attribution: {
+      utm_source:   { type: String, trim: true, default: '' },
+      utm_medium:   { type: String, trim: true, default: '' },
+      utm_campaign: { type: String, trim: true, default: '' },
+      utm_content:  { type: String, trim: true, default: '' },
+      utm_term:     { type: String, trim: true, default: '' },
+      fbclid:       { type: String, trim: true, default: '' },
+      landingPage:  { type: String, trim: true, default: '' },
+      referrer:     { type: String, trim: true, default: '' },
+    },
 
     // ── Sync flags ───────────────────────────────────────────────
     syncedToSheets:   { type: Boolean, default: false },

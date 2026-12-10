@@ -108,6 +108,7 @@ export default function SolarWobblerChapter({ darkMode = true }) {
                   <img
                     src={solarMonkeyImg}
                     alt="Monkey Edition"
+                    loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover"
                   />
@@ -128,6 +129,7 @@ export default function SolarWobblerChapter({ darkMode = true }) {
                   <img
                     src={solarBearImg}
                     alt="Sunny Bear Edition"
+                    loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover"
                   />

@@ -16,6 +16,7 @@ import {
   sanitizeSessionId,
   activeSessions,
 } from '../services/analyticsService.js';
+import { sendCapiEvent, sha256 } from '../services/metaCapi.js';
 
 const router = express.Router();
 
@@ -53,32 +54,98 @@ router.post('/pageview', async (req, res) => {
 
 /**
  * POST /api/analytics/event
- * Track product interaction events.
+ * Track product interaction events and relay Meta CAPI browser-deduplicated events.
  */
 router.post('/event', async (req, res) => {
-  const { sessionId, userId, eventType, productId, productName, productCategory, quantity, price, orderId, revenue } = req.body;
-  const sid = sanitizeSessionId(sessionId);
+  const {
+    sessionId,
+    userId,
+    eventType,
+    productId,
+    productName,
+    productCategory,
+    quantity,
+    price,
+    orderId,
+    revenue,
+    event_id,
+    event_name,
+    event_source_url,
+    fbp,
+    fbc,
+    attribution,
+    payload,
+    custom_data,
+  } = req.body || {};
 
-  const allowedEvents = ['product_view', 'add_to_cart', 'remove_from_cart', 'checkout_started', 'purchase_completed', 'wishlist_add'];
-  if (!sid || !allowedEvents.includes(eventType)) {
+  const sid = sanitizeSessionId(sessionId);
+  const allowedInternalEvents = ['product_view', 'add_to_cart', 'remove_from_cart', 'checkout_started', 'purchase_completed', 'wishlist_add'];
+  const allowedMetaEvents = ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'Purchase', 'Search', 'AddToWishlist'];
+
+  const hasValidInternal = Boolean(sid && allowedInternalEvents.includes(eventType));
+  const hasValidMeta = Boolean(event_name && allowedMetaEvents.includes(event_name));
+
+  if (!hasValidInternal && !hasValidMeta) {
     return res.status(400).json({ success: false, message: 'Invalid event' });
   }
 
-  // Non-blocking write
-  ProductEvent.create({
-    eventType,
-    sessionId: sid,
-    userId: userId || null,
-    productId: productId || null,
-    productName: productName || null,
-    productCategory: productCategory || null,
-    quantity: quantity || null,
-    price: price || null,
-    orderId: orderId || null,
-    revenue: revenue || null,
-  }).catch(() => {});
+  const sanitizedAttribution = attribution && typeof attribution === 'object' ? {
+    utm_source: String(attribution.utm_source || '').slice(0, 120),
+    utm_medium: String(attribution.utm_medium || '').slice(0, 120),
+    utm_campaign: String(attribution.utm_campaign || '').slice(0, 120),
+    utm_content: String(attribution.utm_content || '').slice(0, 120),
+    utm_term: String(attribution.utm_term || '').slice(0, 120),
+    fbclid: String(attribution.fbclid || '').slice(0, 200),
+    landingPage: String(attribution.landingPage || '').slice(0, 300),
+    referrer: String(attribution.referrer || '').slice(0, 300),
+  } : undefined;
 
-  res.json({ success: true });
+  if (hasValidInternal) {
+    ProductEvent.create({
+      eventType,
+      sessionId: sid,
+      userId: userId || null,
+      productId: productId || null,
+      productName: productName || null,
+      productCategory: productCategory || null,
+      quantity: quantity || null,
+      price: price || null,
+      orderId: orderId || null,
+      revenue: revenue || null,
+      ...(sanitizedAttribution ? { attribution: sanitizedAttribution } : {}),
+    }).catch(() => {});
+  }
+
+  if (hasValidMeta) {
+    const clientIp =
+      req.headers['x-forwarded-for']?.split(',')[0].trim() ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      '';
+    const userAgent = req.headers['user-agent'] || '';
+
+    const mergedCustomData = {
+      ...(payload || custom_data || {}),
+      ...(sanitizedAttribution?.utm_source ? { utm_source: sanitizedAttribution.utm_source } : {}),
+      ...(sanitizedAttribution?.utm_medium ? { utm_medium: sanitizedAttribution.utm_medium } : {}),
+      ...(sanitizedAttribution?.utm_campaign ? { utm_campaign: sanitizedAttribution.utm_campaign } : {}),
+    };
+
+    sendCapiEvent(event_name, {
+      eventId: event_id || undefined,
+      eventSourceUrl: event_source_url || 'https://vybebd.store',
+      userData: {
+        client_ip_address: clientIp,
+        client_user_agent: userAgent,
+        ...(fbp ? { fbp: String(fbp).trim() } : {}),
+        ...(fbc ? { fbc: String(fbc).trim() } : {}),
+        country: [sha256('bd')],
+      },
+      customData: mergedCustomData,
+    }).catch(() => {});
+  }
+
+  return res.json({ success: true });
 });
 
 // ─── READ ENDPOINTS (admin only) ──────────────────────────────────────────────

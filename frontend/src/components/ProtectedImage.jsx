@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 /**
  * ProtectedImage - A React component that protects images from right-click, drag, and screenshot
@@ -104,10 +105,11 @@ const ProtectedImage = ({
       {/* Main Image */}
       <img
         ref={imageRef}
-        src={src}
+        src={optimizeCloudinaryUrl(src, 800)}
         alt={alt}
         className={className}
         loading={loading}
+        decoding="async"
         onError={handleError}
         onContextMenu={handleContextMenu}
         onDragStart={handleDragStart}
@@ -161,7 +163,7 @@ const ProtectedImage = ({
       )}
 
       {/* CSS-only watermark pattern for extra protection */}
-      <style jsx>{`
+      <style>{`
         .protected-image-container::before {
           content: '© VYBE';
           position: absolute;

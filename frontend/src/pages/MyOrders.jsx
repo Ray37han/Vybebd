@@ -6,6 +6,7 @@ import { FiPackage, FiClock, FiCheck, FiTruck, FiX, FiShoppingBag, FiMapPin, FiC
 import { ordersAPI } from '../api';
 import { ScrollReveal, StaggerContainer, StaggerItem } from '../components/PageTransition';
 import toast from 'react-hot-toast';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
 const statusConfig = {
   pending: { 
@@ -312,8 +313,10 @@ export default function MyOrders() {
                             {item.product?.images?.[0] || item.image ? (
                               <motion.div whileHover={{ scale: 1.1 }}>
                                 <img
-                                  src={item.product?.images?.[0]?.url || item.image}
+                                  src={optimizeCloudinaryUrl(item.product?.images?.[0]?.urls?.thumbnail || item.product?.images?.[0]?.url || item.image, 200)}
                                   alt={item.product?.name || item.name || 'Product'}
+                                  loading="lazy"
+                                  decoding="async"
                                   className={`w-24 h-24 object-cover rounded-lg border-2 transition-all duration-300 ${
                                     darkMode
                                       ? 'border-moon-gold/20 group-hover/item:border-moon-midnight'

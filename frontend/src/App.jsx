@@ -11,6 +11,7 @@ import { AnalyticsProvider } from './context/AnalyticsContext'
 import SmoothScroll from './components/SmoothScroll'
 import './components/PageTransitions.css'
 import { initMetaPixel, trackPageView } from './utils/metaPixel'
+import { captureAttribution } from './utils/attribution'
 
 // Critical storefront entry: static import for fastest initial paint
 import Home from './pages/Home'
@@ -88,6 +89,11 @@ function App() {
   useEffect(() => {
     initMetaPixel()
   }, [])
+
+  // Capture UTM / fbclid attribution on landing or query navigation
+  useEffect(() => {
+    captureAttribution()
+  }, [location.search])
 
   // Scroll-to-top + SPA PageView on route change
   useEffect(() => {
