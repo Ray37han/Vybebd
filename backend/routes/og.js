@@ -86,7 +86,12 @@ router.get('/product/:id', async (req, res) => {
         url,
         priceCurrency: 'BDT',
         price,
+        itemCondition: 'https://schema.org/NewCondition',
         availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        shippingDetails: {
+          '@type': 'OfferShippingDetails',
+          shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BD' },
+        },
         seller: { '@type': 'Organization', name: 'VYBE' },
       },
       ...(product.rating?.count > 0 ? {

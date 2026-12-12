@@ -1,26 +1,29 @@
 /**
  * OrderConfirmed – Pipeline Order Success Page
- *
- * Shown after a successful POST /api/pipeline/create.
- * Receives order details from React Router location.state.
+ * Preserves trackPurchase(orderId, products, total) deduplication contract.
  */
-
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
+import { LuCheck, LuCopy, LuArrowRight } from 'react-icons/lu';
+import { FaWhatsapp } from 'react-icons/fa';
 import { trackPurchase } from '../utils/metaPixel';
+import { useMotionSafe } from '../motion';
+import SEOHead from '../components/SEOHead';
+import RegistrationCrosshair from '../components/ui/RegistrationCrosshair';
+import toast from 'react-hot-toast';
 
-/* Simple confetti burst using canvas */
+const ORDER_STEPS = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'];
+
 function burstConfetti(canvas) {
-  const ctx    = canvas.getContext('2d');
-  const W      = (canvas.width  = window.innerWidth);
-  const H      = (canvas.height = window.innerHeight);
-  const colors = ['#7c3aed','#a78bfa','#c4b5fd','#ddd6fe','#ffffff','#fbbf24'];
-  const pieces = Array.from({ length: 120 }, () => ({
-    x:  Math.random() * W,
-    y:  Math.random() * H - H,
-    r:  Math.random() * 6 + 3,
-    d:  Math.random() * 8 + 2,
+  const ctx = canvas.getContext('2d');
+  const W = (canvas.width = window.innerWidth);
+  const H = (canvas.height = window.innerHeight);
+  const colors = ['#E10600', '#111111', '#6E6E6A', '#F5F5F4', '#0E7A42'];
+  const pieces = Array.from({ length: 90 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H - H,
+    r: Math.random() * 5 + 3,
+    d: Math.random() * 8 + 2,
     color: colors[Math.floor(Math.random() * colors.length)],
     tilt: Math.random() * 10 - 5,
     tiltAngle: 0,
@@ -43,17 +46,10 @@ function burstConfetti(canvas) {
       p.tiltAngle += p.tiltAngleInc;
       p.y += (Math.cos(p.d) + 1 + p.r / 2) * 1.5;
       p.tilt = Math.sin(p.tiltAngle) * 15;
-
-      if (p.y > H) {
-        p.x  = Math.random() * W;
-        p.y  = -10;
-        p.r  = Math.random() * 6 + 3;
-        p.d  = Math.random() * 8 + 2;
-      }
     });
 
     tick++;
-    if (tick < 200) frame = requestAnimationFrame(draw);
+    if (tick < 160) frame = requestAnimationFrame(draw);
     else ctx.clearRect(0, 0, W, H);
   }
 
@@ -65,147 +61,172 @@ export default function OrderConfirmed() {
   const location = useLocation();
   const navigate = useNavigate();
   const canvasRef = useRef(null);
+  const { reduced } = useMotionSafe();
+  const [copied, setCopied] = useState(false);
 
   const state = location.state;
 
-  /* Redirect if accessed directly with no state */
   useEffect(() => {
     if (!state?.orderId) {
       navigate('/', { replace: true });
     }
   }, [state, navigate]);
 
-  /* Confetti on mount */
   useEffect(() => {
-    if (!canvasRef.current || !state?.orderId) return;
-    const cleanup = burstConfetti(canvasRef.current);
-    return cleanup;
-  }, [state]);
+    if (!canvasRef.current || !state?.orderId || reduced) return;
+    return burstConfetti(canvasRef.current);
+  }, [state, reduced]);
 
-  /* Meta Pixel Purchase event — fires once per orderId */
+  // Meta Pixel Purchase event — fires once per orderId
   useEffect(() => {
     if (!state?.orderId) return;
-    // Build products array from state (may have full products list or fallback)
-    const products = state.products?.length > 0
-      ? state.products.map((p) => ({
-          productId: p.productId || p.id || '',
-          quantity: p.quantity || 1,
-          price: p.price || 0,
-        }))
-      : [{
-          productId: state.productId || '',
-          quantity: state.quantity || 1,
-          price: state.total ? Number(state.total) - (state.deliveryCharge || 0) : 0,
-        }];
+    const products =
+      state.products?.length > 0
+        ? state.products.map((p) => ({
+            productId: p.productId || p.id || '',
+            quantity: p.quantity || 1,
+            price: p.price || 0,
+          }))
+        : [
+            {
+              productId: state.productId || '',
+              quantity: state.quantity || 1,
+              price: state.total ? Number(state.total) - (state.deliveryCharge || 0) : 0,
+            },
+          ];
     trackPurchase(state.orderId, products, state.total || 0);
   }, [state]);
 
   if (!state?.orderId) return null;
 
-  const {
-    orderId,
-    customerName,
-    productName,
-    quantity,
-    total,
-    paymentMethod,
-  } = state;
+  const { orderId, customerName, productName, quantity, total, paymentMethod } = state;
+
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(orderId);
+      setCopied(true);
+      toast.success('Order ID copied');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard restriction
+    }
+  };
 
   return (
     <>
-      <Helmet>
-        <title>Order Confirmed – Vybe</title>
-      </Helmet>
-
-      {/* Canvas for confetti */}
-      <canvas
-        ref={canvasRef}
-        className="fixed inset-0 pointer-events-none z-50"
-        aria-hidden="true"
+      <SEOHead
+        title={`Order Confirmed ${orderId} | VYBE Bangladesh`}
+        description="Your VYBE Bangladesh order has been confirmed."
+        canonicalPath="/order-confirmed"
+        noIndex
       />
 
-      <div className="min-h-screen bg-gradient-to-br from-gray-950 via-purple-950 to-gray-950 flex flex-col items-center justify-center px-4 py-12">
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none z-50"
+      />
 
-        {/* ── Card ─── */}
-        <div className="w-full max-w-md bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl shadow-2xl overflow-hidden text-center">
+      <div className="min-h-screen bg-canvas text-ink py-10 sm:py-16 px-4 border-b border-grid">
+        <div className="max-w-2xl mx-auto border border-grid bg-surface p-6 sm:p-10 relative shadow-frame">
+          <RegistrationCrosshair position="top-left" accent />
+          <RegistrationCrosshair position="bottom-right" />
 
-          {/* ── Success header ─── */}
-          <div className="bg-gradient-to-r from-purple-700 to-violet-600 px-6 py-8">
-            {/* Checkmark circle – pure CSS, no external library needed */}
-            <div className="mx-auto mb-4 w-20 h-20 rounded-full bg-white/20 flex items-center justify-center shadow-lg">
-              <svg viewBox="0 0 52 52" className="w-12 h-12" fill="none">
-                <circle cx="26" cy="26" r="25" stroke="white" strokeWidth="2" fill="rgba(255,255,255,0.15)" />
-                <path
-                  d="M14 27l8 8 16-16"
-                  stroke="white"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="animate-[dash_0.5s_ease-in-out_forwards]"
-                />
-              </svg>
+          <div className="flex items-center gap-3 mb-6">
+            <span className="w-10 h-10 bg-status-success text-white inline-flex items-center justify-center">
+              <LuCheck className="w-5 h-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-widest text-status-success font-semibold">
+                ORDER REGISTERED · PIPELINE CONFIRMED
+              </p>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+                Thank You{customerName ? `, ${customerName}` : ''}
+              </h1>
             </div>
-            <h1 className="text-white text-2xl font-bold">Order Confirmed 🎉</h1>
-            <p className="text-purple-200 text-sm mt-1">
-              Thank you, {customerName}!
-            </p>
           </div>
 
-          {/* ── Order details ─── */}
-          <div className="px-6 py-6 flex flex-col gap-4">
-
-            {/* Order ID chip */}
-            <div className="bg-purple-900/40 border border-purple-700/50 rounded-xl px-4 py-3">
-              <p className="text-purple-300 text-xs uppercase tracking-widest mb-1">Your Order ID</p>
-              <p className="text-white font-mono font-bold text-lg tracking-wider">{orderId}</p>
+          {/* Atomic Order ID Box */}
+          <div className="p-4 bg-canvas border border-grid flex items-center justify-between gap-4 mb-6">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                Order Reference ID
+              </p>
+              <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-ink">
+                {orderId}
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={copyId}
+              className="min-h-[40px] px-3.5 border border-grid hover:bg-ink hover:text-canvas font-mono text-xs uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <LuCopy className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{copied ? 'Copied' : 'Copy ID'}</span>
+            </button>
+          </div>
 
-            {/* Details table */}
-            <div className="flex flex-col gap-2 text-sm text-left">
-              <Row label="Product"  value={productName} />
-              <Row label="Quantity" value={quantity} />
-              <Row label="Total"    value={`৳${parseFloat(total).toFixed(0)}`} highlight />
-              <Row label="Payment"  value={paymentMethod} />
+          {/* Stepper */}
+          <div className="mb-8">
+            <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-3">
+              Fulfillment Timeline
+            </p>
+            <div className="grid grid-cols-5 gap-1">
+              {ORDER_STEPS.map((step, idx) => (
+                <div key={step} className="text-center">
+                  <div
+                    className={`h-1.5 mb-2 ${idx === 0 ? 'bg-vermilion' : 'bg-subtle'}`}
+                  />
+                  <span
+                    className={`font-mono text-[10px] uppercase tracking-wider ${
+                      idx === 0 ? 'text-vermilion font-bold' : 'text-ink-muted'
+                    }`}
+                  >
+                    {step}
+                  </span>
+                </div>
+              ))}
             </div>
+          </div>
 
-            {/* Notice */}
-            <div className="bg-blue-900/30 border border-blue-700/40 rounded-xl px-4 py-3 text-blue-200 text-sm text-left">
-              📞 Our team will contact you shortly on the number you provided to confirm your order.
+          {/* Receipt Breakdown */}
+          <div className="border-y border-subtle py-4 space-y-2.5 font-mono text-sm mb-8">
+            <div className="flex justify-between gap-4">
+              <span className="text-ink-muted">Items</span>
+              <span className="text-ink text-right">{productName} × {quantity}</span>
             </div>
-
-            {/* Actions */}
-            <div className="flex flex-col gap-2 mt-1">
-              <Link
-                to="/"
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 text-white font-semibold text-sm hover:opacity-90 transition text-center"
-              >
-                Continue Shopping
-              </Link>
-              <button
-                onClick={() => navigator.clipboard?.writeText(orderId)}
-                className="w-full py-3 rounded-xl border border-white/15 text-gray-300 text-sm hover:bg-white/5 transition"
-              >
-                Copy Order ID
-              </button>
+            <div className="flex justify-between gap-4">
+              <span className="text-ink-muted">Payment Method</span>
+              <span className="text-ink">{paymentMethod}</span>
             </div>
+            <div className="flex justify-between gap-4 text-base font-bold pt-2 border-t border-subtle">
+              <span>Total Amount</span>
+              <span className="tabular-nums">৳{Number(total || 0).toLocaleString('en-BD')}</span>
+            </div>
+          </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Link
+              to="/products"
+              className="min-h-[48px] px-5 bg-vermilion text-white hover:bg-vermilion-hover font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center justify-center gap-2 rounded-control"
+            >
+              <span>Continue Shopping</span>
+              <LuArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            <a
+              href={`https://wa.me/8801725782834?text=${encodeURIComponent(
+                `Hi VYBE, checking on my order ${orderId}`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[48px] px-5 border border-grid bg-canvas hover:bg-ink hover:text-canvas font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <FaWhatsapp className="w-4 h-4" aria-hidden="true" />
+              <span>WhatsApp Support</span>
+            </a>
           </div>
         </div>
-
-        <p className="mt-6 text-gray-600 text-xs">© {new Date().getFullYear()} Vybe – vybebd.store</p>
       </div>
     </>
-  );
-}
-
-/* ── Row helper ─── */
-function Row({ label, value, highlight }) {
-  return (
-    <div className="flex items-center justify-between border-b border-white/5 pb-2 last:border-0">
-      <span className="text-gray-400">{label}</span>
-      <span className={highlight ? 'text-white font-bold text-base' : 'text-gray-200 font-medium'}>
-        {value}
-      </span>
-    </div>
   );
 }

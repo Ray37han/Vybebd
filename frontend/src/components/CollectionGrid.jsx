@@ -1,300 +1,161 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { m } from 'framer-motion';
+import { LuArrowUpRight } from 'react-icons/lu';
+import { CURATED_COLLECTIONS } from '../constants/categories';
+import { RevealText } from '../motion';
+import RegistrationCrosshair from './ui/RegistrationCrosshair';
 
-// Import optimized images (modern WebP format)
-import footballImg from './images/FOOTBALL.webp';
-import carsImg from './images/CARS.webp';
-import bikesImg from './images/BIKES.webp';
-import f1Img from './images/F1.webp';
-import seriesImg from './images/SERIES.webp';
-import moviesImg from './images/MOVIES.webp';
-import musicImg from './images/MUSIC.webp';
-import gamesImg from './images/GAMES.webp';
-import animeImg from './images/ANIME.webp';
-import motivationalImg from './images/MOTIVATIONAL.webp';
-import catPostersImg from './images/CAT_POSTERS.webp';
-import hyperBeastImg from './images/HYPER_BEAST.webp';
-// New product lines
-import homeDecorImg from './images/HOME_DECOR.webp';
-import solarWobblerImg from './images/SOLAR_WOBBLER.webp';
+export default function CollectionGrid() {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const activeCol = CURATED_COLLECTIONS[activeIdx] || CURATED_COLLECTIONS[0];
 
-/**
- * CollectionGrid Component - "Shop by Passion" Category Grid
- * 
- * WHY THIS INCREASES SALES:
- * - Sells identity, not just paper ("I'm an Anime fan")
- * - Reduces decision fatigue by guiding users
- * - 2x2 mobile grid is thumb-friendly
- * - Hover zoom creates premium "want" feeling
- * - Each category tells a story
- */
-
-const collections = [
-  {
-    id: 'football',
-    name: 'Football',
-    tagline: 'Icons of the Beautiful Game',
-    image: footballImg,
-    categories: ['football', 'football-motivational'],
-    color: 'from-green-500 to-emerald-700',
-    emoji: '⚽',
-  },
-  {
-    id: 'cars',
-    name: 'Cars',
-    tagline: 'Dream Machines on Walls',
-    image: carsImg,
-    categories: ['cars', 'sports-cars', 'vintage-cars', 'muscle-cars', 'vector-cars'],
-    color: 'from-red-600 to-orange-600',
-    emoji: '🚗',
-  },
-  {
-    id: 'bikes',
-    name: 'Bikes',
-    tagline: 'Ride the Wall Art',
-    image: bikesImg,
-    categories: ['bikes'],
-    color: 'from-gray-700 to-gray-900',
-    emoji: '🏍️',
-  },
-  {
-    id: 'f1',
-    name: 'F1',
-    tagline: 'Speed Legends & Racing Icons',
-    image: f1Img,
-    categories: ['f1', 'f1-motivational'],
-    color: 'from-red-500 to-red-800',
-    emoji: '🏁',
-  },
-  {
-    id: 'series',
-    name: 'Series',
-    tagline: 'Your Favourite Shows',
-    image: seriesImg,
-    categories: ['tv-series'],
-    color: 'from-blue-600 to-indigo-800',
-    emoji: '📺',
-  },
-  {
-    id: 'movies',
-    name: 'Movies',
-    tagline: 'Cinema on Your Wall',
-    image: moviesImg,
-    categories: ['movies', 'marvel', 'dc'],
-    color: 'from-yellow-600 to-red-700',
-    emoji: '🎬',
-  },
-  {
-    id: 'music',
-    name: 'Music',
-    tagline: 'Feel the Beat Every Day',
-    image: musicImg,
-    categories: ['music'],
-    color: 'from-purple-600 to-pink-600',
-    emoji: '🎵',
-  },
-  {
-    id: 'games',
-    name: 'Games',
-    tagline: 'Level Up Your Room',
-    image: gamesImg,
-    categories: ['games'],
-    color: 'from-cyan-500 to-blue-700',
-    emoji: '🎮',
-  },
-  {
-    id: 'anime',
-    name: 'Anime',
-    tagline: 'Unleash Your Inner Otaku',
-    image: animeImg,
-    categories: ['anime'],
-    color: 'from-violet-600 to-fuchsia-700',
-    emoji: '⚡',
-  },
-  {
-    id: 'motivational',
-    name: 'Motivational',
-    tagline: 'Fuel Your Hustle',
-    image: motivationalImg,
-    categories: ['motivational', 'football-motivational', 'f1-motivational'],
-    color: 'from-amber-500 to-orange-700',
-    emoji: '💪',
-  },
-  {
-    id: 'cat-posters',
-    name: 'Cat Posters',
-    tagline: 'Purr-fect Aesthetic Wall Art',
-    image: catPostersImg,
-    categories: ['cat-posters'],
-    color: 'from-amber-500 to-pink-600',
-    emoji: '🐱',
-  },
-  {
-    id: 'hyper-beast',
-    name: 'Hyper Beast',
-    tagline: 'Neon Psychedelic Beast Art',
-    image: hyperBeastImg,
-    categories: ['hyper-beast'],
-    color: 'from-fuchsia-600 to-cyan-500',
-    emoji: '👾',
-  },
-  // ── New Product Lines ──────────────────────────────────────────────────
-  {
-    id: 'home-decor',
-    name: 'Home Decor',
-    tagline: 'Transform Your Living Space',
-    image: homeDecorImg,
-    categories: ['home-decor', 'cushion-cover', 'wall-clock', 'photo-frame', 'canvas-print'],
-    link: '/home-decor',              // dedicated landing page
-    color: 'from-amber-600 to-rose-700',
-    emoji: '🏠',
-  },
-  {
-    id: 'solar-wobbler',
-    name: 'Solar Wobbler',
-    tagline: 'Kinetic Art, Powered by Sun',
-    image: solarWobblerImg,
-    categories: ['solar-wobbler', 'wobbler'],
-    link: '/solar-wobbler',           // dedicated landing page
-    color: 'from-yellow-400 to-orange-600',
-    emoji: '☀️',
-  },
-];
-
-export default function CollectionGrid({ darkMode = false }) {
   return (
-    <section className={`py-12 sm:py-16 transition-colors duration-300 ${
-      darkMode 
-        ? 'bg-gradient-to-br from-moon-midnight/50 via-moon-space/50 to-moon-midnight/50' 
-        : 'bg-white'
-    }`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <m.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 'some' }}
-          className="text-center mb-8 sm:mb-12"
-        >
-          <h2 className={`text-2xl sm:text-3xl lg:text-4xl font-bold mb-3 ${
-            darkMode ? 'text-white' : 'text-gray-900'
-          }`}>
-            Shop by <span className={darkMode ? 'text-moon-gold' : 'text-purple-700'}>Passion</span>
-          </h2>
-          <p className={`max-w-2xl mx-auto ${
-            darkMode ? 'text-gray-300' : 'text-gray-700'
-          }`}>
-            Find art that speaks to your soul. Every collection tells a story.
-          </p>
-        </m.div>
-
-        {/* Grid: 2 cols mobile, 4 cols tablet, 7 cols desktop (14 items = 2 clean rows) */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4 lg:gap-5">
-          {collections.map((collection, index) => (
-            <m.div
-              key={collection.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ delay: Math.min(index * 0.03, 0.25) }}
-            >
-              <Link
-                to={collection.link || `/products?category=${collection.categories[0]}`}
-                className="group block relative overflow-hidden rounded-2xl aspect-[3/4] sm:aspect-square"
-              >
-                {/* Background Image with Zoom Effect */}
-                <div className="absolute inset-0 overflow-hidden">
-                  <img
-                    src={collection.image}
-                    alt={collection.name}
-                    width="400"
-                    height="400"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
-                  />
-                </div>
-
-                {/* Gradient Overlay + bottom scrim for accessible white text contrast */}
-                <div className={`absolute inset-0 bg-gradient-to-t ${collection.color} opacity-55 group-hover:opacity-65 transition-opacity duration-300`} />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
-
-                {/* Content */}
-                <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-5">
-                  {/* Emoji Badge */}
-                  <span
-                    className="absolute top-3 right-3 text-2xl sm:text-3xl filter drop-shadow-lg"
-                    aria-hidden="true"
-                  >
-                    {collection.emoji}
-                  </span>
-
-                  {/* Title & Tagline */}
-                  <div className="transform transition-transform duration-300 group-hover:-translate-y-2">
-                    <h3 className="text-white font-bold text-base sm:text-lg lg:text-xl mb-1 drop-shadow-lg">
-                      {collection.name}
-                    </h3>
-                    <p className="text-white/90 text-xs sm:text-sm font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      {collection.tagline}
-                    </p>
-                  </div>
-
-                  {/* Explore Arrow */}
-                  <div className="flex items-center gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-0">
-                    <span className="text-white text-xs font-medium">Explore</span>
-                    <svg 
-                      className="w-4 h-4 text-white transform transition-transform duration-300 group-hover:translate-x-1" 
-                      fill="none" 
-                      stroke="currentColor" 
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </div>
-                </div>
-
-                {/* Border Glow on Hover */}
-                <div className="absolute inset-0 rounded-2xl border-2 border-white/0 group-hover:border-white/30 transition-all duration-300" />
-              </Link>
-            </m.div>
+    <section className="bg-canvas border-b border-grid">
+      {/* Architectural Marquee Bar */}
+      <div className="border-b border-subtle bg-surface overflow-hidden py-2.5">
+        <div className="animate-swiss-marquee font-mono text-[11px] uppercase tracking-widest text-ink-secondary">
+          {[0, 1].map((dup) => (
+            <div key={dup} className="flex items-center gap-8 pr-8 whitespace-nowrap">
+              <span>ARCHIVAL 300 GSM PIGMENT PRINTS</span>
+              <span className="text-vermilion">+</span>
+              <span>33 CURATED CATEGORIES</span>
+              <span className="text-vermilion">+</span>
+              <span>CUSTOM FRAMING: BLACK · WHITE · WOODY</span>
+              <span className="text-vermilion">+</span>
+              <span>SOLAR WOBBLER KINETIC ART</span>
+              <span className="text-vermilion">+</span>
+              <span>64 DISTRICTS BANGLADESH DELIVERY</span>
+              <span className="text-vermilion">+</span>
+            </div>
           ))}
         </div>
+      </div>
 
-        {/* View All Link */}
-        <m.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 'some' }}
-          className="text-center mt-8 sm:mt-10"
-        >
+      <div className="max-w-rail mx-auto border-x border-subtle">
+        {/* Section Header */}
+        <div className="p-6 sm:p-10 border-b border-subtle flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-2">
+              INDEX · ARCHIVE COLLECTIONS
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-ink">
+              <RevealText>Shop by Passion</RevealText>
+            </h2>
+          </div>
           <Link
             to="/products"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-gray-900 text-white font-semibold rounded-full hover:bg-gray-800 transition-colors"
+            className="min-h-[44px] px-5 py-2.5 border border-grid font-mono text-xs uppercase tracking-wider font-semibold text-ink hover:bg-ink hover:text-canvas inline-flex items-center gap-2 transition-colors self-start md:self-auto"
           >
-            <span>View All Collections</span>
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-            </svg>
+            <span>Browse All 33 Categories</span>
+            <LuArrowUpRight className="w-4 h-4" aria-hidden="true" />
           </Link>
-        </m.div>
+        </div>
+
+        {/* Desktop: Asymmetric Editorial Index + Sticky Clip-Path Preview */}
+        <div className="hidden lg:grid grid-cols-12">
+          <div className="col-span-7 divide-y divide-subtle border-r border-subtle">
+            {CURATED_COLLECTIONS.map((col, idx) => {
+              const isActive = idx === activeIdx;
+              return (
+                <Link
+                  key={col.value}
+                  to={col.to}
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  onFocus={() => setActiveIdx(idx)}
+                  className={`px-8 py-4 flex items-center justify-between gap-4 transition-colors ${
+                    isActive ? 'bg-ink text-canvas' : 'bg-canvas text-ink hover:bg-surface'
+                  }`}
+                >
+                  <div className="flex items-center gap-6 min-w-0">
+                    <span
+                      className={`font-mono text-xs tabular-nums ${
+                        isActive ? 'text-vermilion font-semibold' : 'text-ink-muted'
+                      }`}
+                    >
+                      {col.code}
+                    </span>
+                    <span className="font-display text-xl font-bold tracking-tight truncate">
+                      {col.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0">
+                    <span
+                      className={`text-xs hidden xl:inline ${
+                        isActive ? 'text-canvas/75' : 'text-ink-muted'
+                      }`}
+                    >
+                      {col.tagline}
+                    </span>
+                    <LuArrowUpRight
+                      className={`w-4 h-4 ${isActive ? 'text-vermilion' : 'text-ink-muted'}`}
+                      aria-hidden="true"
+                    />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Sticky Live Preview Plate */}
+          <div className="col-span-5 p-8 bg-surface flex items-center justify-center">
+            <div className="sticky top-24 w-full max-w-[380px] relative">
+              <RegistrationCrosshair position="top-left" accent />
+              <RegistrationCrosshair position="bottom-right" />
+              <Link to={activeCol.to} className="block border border-grid bg-canvas p-3 shadow-gallery group">
+                <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted-bg border border-subtle">
+                  <img
+                    key={activeCol.value}
+                    src={activeCol.img}
+                    alt={`${activeCol.label} Posters Bangladesh — VYBE`}
+                    loading="lazy"
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-expo-out group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="pt-3 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-widest text-vermilion">
+                      {activeCol.code} · EXHIBITION
+                    </p>
+                    <p className="font-display text-lg font-bold text-ink">{activeCol.label}</p>
+                  </div>
+                  <span className="font-mono text-xs uppercase tracking-wider px-3 py-1.5 bg-ink text-canvas group-hover:bg-vermilion transition-colors">
+                    Open →
+                  </span>
+                </div>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile & Tablet: Clean Snap Rail */}
+        <div className="lg:hidden p-4 overflow-x-auto flex gap-3 snap-x snap-mandatory">
+          {CURATED_COLLECTIONS.map((col) => (
+            <Link
+              key={col.value}
+              to={col.to}
+              className="snap-start shrink-0 w-[68%] sm:w-[42%] border border-subtle bg-canvas p-2.5 flex flex-col gap-2.5"
+            >
+              <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted-bg border border-subtle">
+                <img
+                  src={col.img}
+                  alt={`${col.label} Posters Bangladesh — VYBE`}
+                  loading="lazy"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-vermilion">
+                    {col.code}
+                  </p>
+                  <p className="font-display text-base font-bold text-ink">{col.label}</p>
+                </div>
+                <LuArrowUpRight className="w-4 h-4 text-ink-muted" aria-hidden="true" />
+              </div>
+            </Link>
+          ))}
+        </div>
       </div>
     </section>
   );
 }
-
-/**
- * CSS for extra hover effects (add to your stylesheet):
- * 
- * .collection-card::before {
- *   content: '';
- *   position: absolute;
- *   inset: 0;
- *   background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);
- *   z-index: 1;
- * }
- * 
- * .collection-card:hover img {
- *   transform: scale(1.1);
- * }
- */

@@ -1,0 +1,121 @@
+/* ============================================================================
+   VYBE — Swiss Architectural Gallery 3-Tier Token Architecture
+   Tier 1: Primitives → Tier 2: Semantic → Tier 3: Component/Motion
+   ============================================================================ */
+
+:root {
+  /* Tier 1 — Primitives */
+  --p-white: #ffffff;
+  --p-stone-50: #f5f5f4;
+  --p-stone-100: #ebebe8;
+  --p-stone-200: #e2e2de;
+  --p-stone-500: #6e6e6a;
+  --p-stone-700: #4a4a48;
+  --p-ink-950: #111111;
+
+  --p-obsidian-950: #0b0b0c;
+  --p-obsidian-900: #141416;
+  --p-obsidian-800: #1c1c20;
+  --p-obsidian-700: #242429;
+  --p-ivory-50: #f5f5f2;
+  --p-ivory-300: #b4b4ae;
+  --p-ivory-500: #8c8c86;
+
+  --p-vermilion-600: #e10600;
+  --p-vermilion-700: #b80500;
+  --p-vermilion-500: #ff241d;
+
+  /* Tier 2 — Semantic Tokens (Light Gallery Default) */
+  --bg-canvas: var(--p-white);
+  --bg-surface: var(--p-stone-50);
+  --bg-elevated: var(--p-white);
+  --bg-muted: var(--p-stone-100);
+
+  --ink-primary: var(--p-ink-950);
+  --ink-secondary: var(--p-stone-700);
+  --ink-muted: var(--p-stone-500);
+
+  --border-grid: var(--p-ink-950);
+  --border-subtle: var(--p-stone-200);
+
+  --accent-primary: var(--p-vermilion-600);
+  --accent-hover: var(--p-vermilion-700);
+  --accent-ink: var(--p-white);
+
+  --status-success: #0e7a42;
+  --status-warning: #b45309;
+  --status-danger: #dc2626;
+  --status-info: #1d4ed8;
+
+  /* Tier 3 — Component & Architectural Geometry */
+  --rail-max: 1380px;
+  --radius-frame: 0px;
+  --radius-control: 2px;
+  --focus-ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-primary);
+
+  --shadow-gallery: 0 18px 40px -16px rgba(17, 17, 17, 0.16);
+  --shadow-frame: 0 24px 48px -20px rgba(17, 17, 17, 0.24);
+
+  /* Motion Tokens */
+  --dur-instant: 110ms;
+  --dur-fast: 160ms;
+  --dur-normal: 240ms;
+  --dur-editorial: 480ms;
+  --dur-scene: 650ms;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-quint-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-tactile: cubic-bezier(0.2, 0, 0, 1);
+
+  color-scheme: light;
+}
+
+/* Dark Gallery Theme */
+[data-theme="dark"],
+.dark {
+  --bg-canvas: var(--p-obsidian-950);
+  --bg-surface: var(--p-obsidian-900);
+  --bg-elevated: var(--p-obsidian-800);
+  --bg-muted: var(--p-obsidian-700);
+
+  --ink-primary: var(--p-ivory-50);
+  --ink-secondary: var(--p-ivory-300);
+  --ink-muted: var(--p-ivory-500);
+
+  --border-grid: rgba(245, 245, 242, 0.16);
+  --border-subtle: rgba(245, 245, 242, 0.08);
+
+  --accent-primary: var(--p-vermilion-500);
+  --accent-hover: var(--p-vermilion-600);
+  --accent-ink: var(--p-white);
+
+  --status-success: #22c55e;
+  --status-warning: #f59e0b;
+  --status-danger: #ef4444;
+  --status-info: #60a5fa;
+
+  --shadow-gallery: 0 22px 48px -18px rgba(0, 0, 0, 0.65);
+  --shadow-frame: 0 28px 60px -20px rgba(0, 0, 0, 0.85);
+
+  color-scheme: dark;
+}
+
+/* Explicit User Motion Toggle + OS Reduced Motion Contract */
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

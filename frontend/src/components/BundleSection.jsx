@@ -1,281 +1,254 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { m } from 'framer-motion';
-import { FiPercent, FiPackage, FiArrowRight, FiZap } from 'react-icons/fi';
+import { LuArrowRight, LuLayers } from 'react-icons/lu';
+import { productsAPI } from '../api';
+import { RevealText } from '../motion';
 
-// Curated authentic poster assets for the bundle stack
-import animeImg from './images/ANIME.webp';
-import footballImg from './images/FOOTBALL.webp';
-import gamesImg from './images/GAMES.webp';
+// Matches Cart.jsx & QuickCheckout.jsx exact bundle discount tiers
+const BUNDLE_TIERS = [
+  { min: 2, label: 'Duo Pack (2–4)', discount: 5 },
+  { min: 5, label: 'Studio Wall (5–9)', discount: 10 },
+  { min: 10, label: 'Gallery Grid (10+)', discount: 15 },
+];
 
-export default function BundleSection({ darkMode: propDarkMode }) {
-  // Synchronized theme detection (supports prop + .dark html class)
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof propDarkMode === 'boolean') return propDarkMode;
-    if (typeof document !== 'undefined') {
-      return document.documentElement.classList.contains('dark');
-    }
-    return true;
-  });
+const FORMAT_ORDER = ['A5', 'A4', 'A3'];
+
+export default function BundleSection() {
+  const [posterCount, setPosterCount] = useState(5);
+  const [selectedFormat, setSelectedFormat] = useState('A4');
+  const [sizeRates, setSizeRates] = useState({});
+  const [loadingRates, setLoadingRates] = useState(true);
 
   useEffect(() => {
-    if (typeof propDarkMode === 'boolean') {
-      setIsDark(propDarkMode);
-      return;
-    }
-    const checkTheme = () => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    };
-    checkTheme();
-    const observer = new MutationObserver(checkTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, [propDarkMode]);
+    let active = true;
+    productsAPI
+      .getAll({ limit: 24, productType: 'poster' })
+      .then((res) => {
+        if (!active) return;
+        const list = res?.data || res?.products || [];
+        const buckets = {};
 
-  const perks = [
-    {
-      count: '2+ Posters',
-      discount: '30% OFF',
-      desc: 'Starter Duo Bundle',
-    },
-    {
-      count: '6+ Posters',
-      discount: '35% OFF',
-      desc: 'Room Gallery Set',
-      popular: true,
-    },
-    {
-      count: '10+ Posters',
-      discount: '40% OFF',
-      desc: 'Collector Studio Pack',
-    },
-  ];
+        list.forEach((p) => {
+          const baseSale = Number(p?.basePrice || 0);
+          const baseOrig = Number(p?.originalPrice || 0);
+
+          if (Array.isArray(p?.sizes) && p.sizes.length > 0) {
+            p.sizes.forEach((s) => {
+              if ((s.tier || 'Standard') !== 'Standard') return;
+              const name = s.name;
+              const price = Number(s.price || 0);
+              const orig = Number(s.originalPrice || Math.round(price / 0.75));
+              if (!name || price <= 0) return;
+              if (!buckets[name]) buckets[name] = { prices: [], origs: [] };
+              buckets[name].prices.push(price);
+              buckets[name].origs.push(orig > price ? orig : price);
+            });
+          } else if (baseSale > 0) {
+            if (!buckets.A4) buckets.A4 = { prices: [], origs: [] };
+            buckets.A4.prices.push(baseSale);
+            buckets.A4.origs.push(baseOrig > baseSale ? baseOrig : baseSale);
+          }
+        });
+
+        const computed = {};
+        Object.entries(buckets).forEach(([sz, data]) => {
+          const sortedPrices = [...data.prices].sort((a, b) => a - b);
+          const sortedOrigs = [...data.origs].sort((a, b) => a - b);
+          const mid = Math.floor(sortedPrices.length / 2);
+          computed[sz] = {
+            unitPrice: sortedPrices[mid],
+            originalPrice: sortedOrigs[mid],
+          };
+        });
+
+        if (Object.keys(computed).length > 0) {
+          setSizeRates(computed);
+          if (!computed[selectedFormat]) {
+            const firstAvail = FORMAT_ORDER.find((f) => computed[f]) || Object.keys(computed)[0];
+            setSelectedFormat(firstAvail);
+          }
+        }
+      })
+      .catch(() => {
+        // leave empty -> UI handles gracefully
+      })
+      .finally(() => {
+        if (active) setLoadingRates(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const availableFormats = useMemo(() => {
+    const keys = Object.keys(sizeRates);
+    return FORMAT_ORDER.filter((f) => keys.includes(f));
+  }, [sizeRates]);
+
+  const activeRate = sizeRates[selectedFormat] || sizeRates.A4 || Object.values(sizeRates)[0] || null;
+
+  const activeTier =
+    posterCount >= 10
+      ? BUNDLE_TIERS[2]
+      : posterCount >= 5
+      ? BUNDLE_TIERS[1]
+      : posterCount >= 2
+      ? BUNDLE_TIERS[0]
+      : { label: 'Single Print', discount: 0 };
+
+  const unitSale = activeRate?.unitPrice || 0;
+  const unitOrig = activeRate?.originalPrice || unitSale;
+
+  const retailTotal = posterCount * unitOrig;
+  const catalogSubtotal = posterCount * unitSale;
+  const bundleDiscountAmt = Math.round((catalogSubtotal * activeTier.discount) / 100);
+  const finalTotal = catalogSubtotal - bundleDiscountAmt;
+  const totalCombinedSavings = Math.max(0, retailTotal - finalTotal);
+  const effectivePct = retailTotal > 0 ? Math.round((totalCombinedSavings / retailTotal) * 100) : 0;
 
   return (
-    <section
-      className={`py-14 sm:py-20 relative overflow-hidden transition-colors duration-500 ${
-        isDark ? 'bg-[#0B0B10] text-[#F0EDE8]' : 'bg-[#F9FAFB] text-[#0B0B10]'
-      }`}
-    >
-      {/* Ambient background glows */}
-      <div
-        className={`absolute top-1/2 -left-20 -translate-y-1/2 w-96 h-96 rounded-full blur-[120px] pointer-events-none transition-opacity duration-500 ${
-          isDark ? 'bg-purple-600/20' : 'bg-purple-400/20'
-        }`}
-      />
-      <div
-        className={`absolute top-1/2 -right-20 -translate-y-1/2 w-96 h-96 rounded-full blur-[120px] pointer-events-none transition-opacity duration-500 ${
-          isDark ? 'bg-pink-600/15' : 'bg-pink-400/15'
-        }`}
-      />
+    <section className="bg-[#111111] dark:bg-surface text-[#F5F5F2] dark:text-ink border-b border-grid">
+      <div className="max-w-rail mx-auto border-x border-white/15 dark:border-grid grid grid-cols-1 lg:grid-cols-12">
+        {/* Left: Tier Architecture */}
+        <div className="lg:col-span-7 p-6 sm:p-10 lg:p-14 border-b lg:border-b-0 lg:border-r border-white/15 dark:border-grid flex flex-col justify-between gap-8">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-3 font-semibold">
+              CHAPTER 05 · MULTI-PRINT SAVINGS ENGINE
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.02] mb-4">
+              <RevealText>Build a Gallery Wall.</RevealText>{' '}
+              <span className="block text-[#B4B4AE] dark:text-ink-secondary">Stack Extra Bundle Off.</span>
+            </h2>
+            <p className="text-base text-[#B4B4AE] dark:text-ink-secondary max-w-lg leading-relaxed">
+              Combine any posters across Anime, Football, Formula 1, Movies, or Custom Studio.
+              Multi-poster orders unlock automatic extra bundle savings on top of catalog sale prices.
+            </p>
+          </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div
-          className={`rounded-3xl border backdrop-blur-xl p-6 sm:p-10 lg:p-14 transition-all duration-500 ${
-            isDark
-              ? 'border-white/10 bg-gradient-to-br from-violet-950/40 via-[#151026] to-[#0e091d] shadow-2xl shadow-black/60'
-              : 'border-purple-200/80 bg-gradient-to-br from-purple-50/90 via-white to-pink-50/80 shadow-xl shadow-purple-500/5'
-          }`}
-        >
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-            
-            {/* Left Content Column */}
-            <m.div
-              initial={{ opacity: 0, x: -24 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ duration: 0.45 }}
-              className="lg:col-span-7"
-            >
-              <div
-                className={`inline-flex items-center gap-2 border px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wider uppercase mb-5 transition-colors duration-300 ${
-                  isDark
-                    ? 'bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-purple-400/30 text-purple-200'
-                    : 'bg-purple-100/80 border-purple-300 text-purple-800'
-                }`}
-              >
-                <FiPercent className="w-3.5 h-3.5 text-pink-500" />
-                <span>Limited Time Offer</span>
-              </div>
-
-              <h2
-                className={`text-3xl sm:text-4xl lg:text-5xl font-extrabold font-heading mb-4 leading-[1.15] tracking-tight transition-colors duration-300 ${
-                  isDark ? 'text-white' : 'text-gray-950'
-                }`}
-              >
-                Bundle & Save{' '}
-                <span
-                  className={`text-transparent bg-clip-text bg-gradient-to-r ${
-                    isDark
-                      ? 'from-purple-400 via-pink-400 to-amber-300'
-                      : 'from-purple-600 via-pink-600 to-amber-500'
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {BUNDLE_TIERS.map((tier) => {
+              const selected = activeTier.discount === tier.discount;
+              return (
+                <button
+                  key={tier.min}
+                  type="button"
+                  onClick={() => setPosterCount(tier.min)}
+                  className={`p-4 text-left border transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-vermilion border-vermilion text-white'
+                      : 'bg-white/5 dark:bg-elevated border-white/20 dark:border-grid text-[#F5F5F2] dark:text-ink hover:border-white/60 dark:hover:border-ink'
                   }`}
                 >
-                  Up to 40% OFF
-                </span>
-              </h2>
+                  <p className="font-mono text-2xl font-bold tabular-nums mb-1">
+                    +{tier.discount}% OFF
+                  </p>
+                  <p className="font-mono text-[11px] uppercase tracking-wider opacity-90">
+                    {tier.label}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-              <p
-                className={`text-base sm:text-lg mb-8 max-w-xl leading-relaxed transition-colors duration-300 ${
-                  isDark ? 'text-white/85' : 'text-gray-700'
-                }`}
-              >
-                Create your perfect gallery wall. Buy 2 or more posters and unlock exclusive discounts. Mix and match across any anime, sports, gaming, and cinema series.
-              </p>
-
-              {/* CTA Button */}
-              <div className="flex flex-wrap items-center gap-4 mb-10">
-                <Link
-                  to="/products"
-                  className="inline-flex items-center justify-center gap-2.5 px-8 py-4 bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 text-white font-bold rounded-full hover:scale-[1.02] active:scale-[0.98] transition-all shadow-lg shadow-purple-500/30 cursor-pointer min-h-[48px]"
-                >
-                  <FiPackage className="w-4 h-4" />
-                  <span>Shop Bundles</span>
-                  <FiArrowRight className="w-4 h-4" />
-                </Link>
-                <span
-                  className={`text-xs flex items-center gap-1.5 transition-colors duration-300 ${
-                    isDark ? 'text-white/80' : 'text-gray-700'
-                  }`}
-                >
-                  <FiZap className="w-3.5 h-3.5 text-amber-500" />
-                  Discount automatically applies in cart
-                </span>
+        {/* Right: Live Database Savings Ledger */}
+        <div className="lg:col-span-5 p-6 sm:p-10 lg:p-14 flex flex-col justify-between gap-6 bg-white/[0.03] dark:bg-elevated">
+          <div className="space-y-5">
+            {availableFormats.length > 0 && (
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[#8C8C86] dark:text-ink-muted mb-2">
+                  Format (Live Database Price)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {availableFormats.map((fmt) => {
+                    const active = selectedFormat === fmt;
+                    const rate = sizeRates[fmt];
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setSelectedFormat(fmt)}
+                        className={`min-h-[38px] px-3 py-1.5 border font-mono text-xs tabular-nums cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#F5F5F2] text-[#111111] border-[#F5F5F2] font-bold'
+                            : 'bg-white/5 dark:bg-surface text-[#F5F5F2] dark:text-ink border-white/20 dark:border-grid hover:border-white/60 dark:hover:border-ink'
+                        }`}
+                      >
+                        {fmt} · ৳{rate.unitPrice}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+            )}
 
-              {/* Exact Bundle Perks Cards */}
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-                {perks.map((p, idx) => (
-                  <div
-                    key={idx}
-                    className={`relative p-3 sm:p-4 rounded-2xl border transition-all text-center ${
-                      p.popular
-                        ? isDark
-                          ? 'bg-purple-600/15 border-purple-400/40 shadow-lg shadow-purple-600/20 ring-1 ring-purple-400/30'
-                          : 'bg-purple-50/90 border-purple-400 shadow-md ring-1 ring-purple-300'
-                        : isDark
-                        ? 'bg-white/5 border-white/10 hover:border-white/20'
-                        : 'bg-white border-gray-200 hover:border-purple-300 shadow-sm'
-                    }`}
-                  >
-                    {p.popular && (
-                      <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-700 to-pink-700 text-[9px] sm:text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full text-white shadow-sm whitespace-nowrap">
-                        Popular
+            <div className="flex items-center justify-between font-mono text-xs uppercase tracking-wider">
+              <label htmlFor="bundle-count-range" className="flex items-center gap-2">
+                <LuLayers className="w-4 h-4 text-vermilion" aria-hidden="true" />
+                <span>Poster Count</span>
+              </label>
+              <span className="text-xl font-bold tabular-nums">{posterCount} Prints</span>
+            </div>
+
+            <input
+              id="bundle-count-range"
+              type="range"
+              min="1"
+              max="15"
+              value={posterCount}
+              onChange={(e) => setPosterCount(Number(e.target.value))}
+              className="w-full accent-[#E10600] cursor-pointer"
+            />
+
+            {loadingRates || !activeRate ? (
+              <div className="border-y border-white/15 dark:border-grid py-6 font-mono text-xs uppercase tracking-wider text-[#8C8C86] dark:text-ink-muted">
+                Syncing live catalog prices from database...
+              </div>
+            ) : (
+              <div className="border-y border-white/15 dark:border-grid py-4 space-y-2.5 font-mono text-sm tabular-nums">
+                <div className="flex justify-between text-[#B4B4AE] dark:text-ink-secondary">
+                  <span>Active Bundle Tier</span>
+                  <span className="text-[#F5F5F2] dark:text-ink">{activeTier.label}</span>
+                </div>
+                {retailTotal > catalogSubtotal && (
+                  <div className="flex justify-between text-[#8C8C86] dark:text-ink-muted">
+                    <span>Original Retail ({selectedFormat})</span>
+                    <span className="line-through">৳{retailTotal.toLocaleString('en-BD')}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-[#B4B4AE] dark:text-ink-secondary">
+                  <span>Catalog Subtotal ({posterCount} × ৳{unitSale})</span>
+                  <span>৳{catalogSubtotal.toLocaleString('en-BD')}</span>
+                </div>
+                {bundleDiscountAmt > 0 && (
+                  <div className="flex justify-between text-vermilion font-semibold">
+                    <span>Extra Bundle Tier (-{activeTier.discount}%)</span>
+                    <span>-৳{bundleDiscountAmt.toLocaleString('en-BD')}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-lg font-bold pt-2 border-t border-white/15 dark:border-grid">
+                  <span>Bundle Total</span>
+                  <div className="text-right">
+                    <span>৳{finalTotal.toLocaleString('en-BD')}</span>
+                    {totalCombinedSavings > 0 && (
+                      <span className="block text-[11px] font-normal text-status-success">
+                        Save ৳{totalCombinedSavings.toLocaleString('en-BD')} ({effectivePct}% total off)
                       </span>
                     )}
-                    <p
-                      className={`text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r ${
-                        isDark ? 'from-purple-300 to-pink-300' : 'from-purple-700 to-pink-700'
-                      }`}
-                    >
-                      {p.count.replace(' Posters', '')}
-                    </p>
-                    <p
-                      className={`text-xs sm:text-sm font-bold mt-0.5 transition-colors duration-300 ${
-                        isDark ? 'text-white' : 'text-gray-900'
-                      }`}
-                    >
-                      {p.discount}
-                    </p>
-                    <p
-                      className={`text-[10px] sm:text-xs mt-1 truncate transition-colors duration-300 ${
-                        isDark ? 'text-white/80' : 'text-gray-700'
-                      }`}
-                    >
-                      {p.desc}
-                    </p>
                   </div>
-                ))}
+                </div>
               </div>
-            </m.div>
-
-            {/* Right Visual Column: Dynamic 3D Fanned Poster Stack */}
-            <m.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ duration: 0.5 }}
-              className="lg:col-span-5 flex items-center justify-center"
-            >
-              <div className="relative w-full max-w-[320px] sm:max-w-[360px] h-[340px] sm:h-[380px] flex items-center justify-center group">
-                
-                {/* Ambient Soft Glow Behind Stack */}
-                <div
-                  className={`absolute inset-4 rounded-full blur-3xl pointer-events-none transition-opacity duration-500 ${
-                    isDark
-                      ? 'bg-gradient-to-tr from-purple-600/30 to-pink-500/25'
-                      : 'bg-gradient-to-tr from-purple-300/30 to-pink-200/25'
-                  }`}
-                />
-
-                {/* Poster 1 (Left Fan): Football */}
-                <div
-                  className={`absolute left-2 sm:left-4 top-6 sm:top-8 w-36 sm:w-44 aspect-[3/4] rounded-2xl overflow-hidden border shadow-2xl transform -rotate-12 group-hover:-rotate-16 group-hover:-translate-x-3 transition-transform duration-500 ${
-                    isDark ? 'border-white/20 bg-stone-950' : 'border-black/10 bg-white'
-                  }`}
-                >
-                  <img
-                    src={footballImg}
-                    alt="Football Art"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-tr from-black/30 via-transparent to-white/10 pointer-events-none" />
-                </div>
-
-                {/* Poster 2 (Right Fan): Gaming */}
-                <div
-                  className={`absolute right-2 sm:right-4 top-6 sm:top-8 w-36 sm:w-44 aspect-[3/4] rounded-2xl overflow-hidden border shadow-2xl transform rotate-12 group-hover:rotate-16 group-hover:translate-x-3 transition-transform duration-500 ${
-                    isDark ? 'border-white/20 bg-stone-950' : 'border-black/10 bg-white'
-                  }`}
-                >
-                  <img
-                    src={gamesImg}
-                    alt="Gaming Art"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-tr from-black/30 via-transparent to-white/10 pointer-events-none" />
-                </div>
-
-                {/* Poster 3 (Center Hero): Anime */}
-                <div
-                  className={`relative z-20 w-40 sm:w-48 aspect-[3/4] rounded-2xl overflow-hidden border-2 shadow-2xl transform -rotate-2 group-hover:scale-105 group-hover:rotate-0 transition-all duration-500 ${
-                    isDark
-                      ? 'border-white/30 bg-stone-950 shadow-black/90'
-                      : 'border-white/80 bg-white shadow-purple-900/15'
-                  }`}
-                >
-                  <img
-                    src={animeImg}
-                    alt="Anime Art"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/15 to-transparent pointer-events-none" />
-                  
-                  {/* Subtle Inner Bottom Vignette */}
-                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
-                  <p className="absolute bottom-2.5 inset-x-2 text-center text-[10px] font-bold text-white/90">
-                    Gallery Wall Set
-                  </p>
-                </div>
-
-                {/* Floating Discount Pill Badge */}
-                <div
-                  className="absolute -right-2 sm:-right-4 bottom-8 z-30 px-4 py-2 rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 text-gray-950 font-black text-xs sm:text-sm shadow-xl shadow-emerald-500/30 border border-emerald-200/50 flex items-center gap-1.5 vybe-float-badge"
-                >
-                  <FiZap className="w-3.5 h-3.5" />
-                  <span>SAVE 40%</span>
-                </div>
-
-              </div>
-            </m.div>
-
+            )}
           </div>
+
+          <Link
+            to="/products"
+            className="min-h-[48px] px-6 py-3.5 bg-[#F5F5F2] text-[#111111] hover:bg-vermilion hover:text-white font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+          >
+            <span>Start Building Bundle</span>
+            <LuArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </section>

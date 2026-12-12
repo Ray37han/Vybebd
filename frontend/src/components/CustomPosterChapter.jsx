@@ -1,164 +1,201 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { m } from 'framer-motion';
-import { FiUploadCloud, FiSliders, FiPackage, FiArrowRight, FiCheck } from 'react-icons/fi';
-import geminiImg from './images/gemini.webp';
+import { LuArrowRight, LuUpload, LuLayers, LuMaximize2 } from 'react-icons/lu';
+import { productsAPI } from '../api';
+import { RevealText } from '../motion';
+import RegistrationCrosshair from './ui/RegistrationCrosshair';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import animeImg from './images/ANIME.webp';
 
-export default function CustomPosterChapter({ darkMode = true }) {
-  const steps = [
-    {
-      num: '01',
-      icon: FiUploadCloud,
-      title: 'Upload Any Image',
-      desc: 'Fan art, personal photos, anime screenshots, or digital paintings.',
-    },
-    {
-      num: '02',
-      icon: FiSliders,
-      title: 'Pick Frame & Finish',
-      desc: 'Select A3 or A4, solid wood framing (Black / Natural / Wood), and matte finish.',
-    },
-    {
-      num: '03',
-      icon: FiPackage,
-      title: 'Delivered in 48-72h',
-      desc: 'Rigid bubble-cushioned packaging delivered across all 64 districts in Bangladesh.',
-    },
-  ];
+const FRAME_STYLES = [
+  { id: 'black', label: 'Matte Black', frameBg: 'bg-[#111111]', swatch: '#111111' },
+  { id: 'white', label: 'Gallery White', frameBg: 'bg-[#EAEAE6]', swatch: '#EAEAE6' },
+  { id: 'woody', label: 'Warm Oak', frameBg: 'bg-[#8B5E3C]', swatch: '#8B5E3C' },
+  { id: 'none', label: 'Unframed', frameBg: 'bg-transparent border border-dashed border-grid/50', swatch: 'transparent' },
+];
+
+const SCALE_SIZES = [
+  { name: 'A5', dims: '5.8 × 8.3 in', widthPct: 68 },
+  { name: 'A4', dims: '8.3 × 11.7 in', widthPct: 82 },
+  { name: 'A3', dims: '11.7 × 16.5 in', widthPct: 96 },
+];
+
+export default function CustomPosterChapter() {
+  const [selectedFrame, setSelectedFrame] = useState(FRAME_STYLES[0]);
+  const [selectedSize, setSelectedSize] = useState(SCALE_SIZES[2]); // A3
+  const [samplePoster, setSamplePoster] = useState(animeImg);
+
+  useEffect(() => {
+    let active = true;
+    productsAPI
+      .getAll({ limit: 1, sort: '-sold', productType: 'poster' })
+      .then((res) => {
+        if (!active) return;
+        const first = (res?.data || res?.products || [])[0];
+        const url = first?.images?.[0]?.urls?.large || first?.images?.[0]?.url;
+        if (url) setSamplePoster(optimizeCloudinaryUrl(url, 'large'));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
-    <section
-      className={`py-16 sm:py-24 transition-colors duration-500 overflow-hidden ${
-        darkMode ? 'bg-[#0B0B10] text-[#F0EDE8]' : 'bg-[#F9FAFB] text-[#0B0B10]'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          
-          {/* Left Column: Visual Mockup */}
-          <div className="lg:col-span-6 order-2 lg:order-1">
-            <m.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ duration: 0.5 }}
-              className="relative"
+    <section className="bg-surface border-b border-grid">
+      <div className="max-w-rail mx-auto border-x border-subtle grid grid-cols-1 lg:grid-cols-12">
+        {/* Left: Live Scaled Architectural Frame Canvas */}
+        <div className="lg:col-span-6 p-6 sm:p-10 lg:p-12 border-b lg:border-b-0 lg:border-r border-subtle flex flex-col justify-between gap-6 relative bg-canvas">
+          <RegistrationCrosshair position="top-left" accent />
+
+          <div className="flex items-center justify-between border-b border-subtle pb-3">
+            <span className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+              STUDIO PREVIEW · {selectedFrame.label.toUpperCase()}
+            </span>
+            <span className="font-mono text-[11px] uppercase tracking-widest text-vermilion tabular-nums">
+              {selectedSize.name} ({selectedSize.dims})
+            </span>
+          </div>
+
+          <div className="py-4 flex items-center justify-center min-h-[380px] sm:min-h-[430px] relative swiss-grid-bg">
+            {/* Architectural SVG Dimension Ticks */}
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-4 w-[calc(100%-2rem)] h-[calc(100%-2rem)] text-ink-muted/40"
+              viewBox="0 0 400 400"
+              preserveAspectRatio="none"
+              fill="none"
             >
-              {/* Subtle ambient glow */}
-              <div
-                className={`absolute -inset-4 rounded-3xl blur-3xl pointer-events-none ${
-                  darkMode ? 'bg-purple-600/20' : 'bg-purple-400/20'
-                }`}
-              />
+              <line x1="12" y1="20" x2="12" y2="380" stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
+              <line x1="20" y1="388" x2="380" y2="388" stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
+            </svg>
 
-              {/* Physical Frame Mockup Container */}
-              <div
-                className={`relative p-3 sm:p-5 rounded-2xl transition-colors duration-500 ${
-                  darkMode
-                    ? 'bg-[#15151b] border-2 border-white/10 shadow-2xl'
-                    : 'bg-white border-2 border-black/10 shadow-xl'
-                }`}
-              >
-                {/* Image window */}
-                <div className="relative rounded-xl overflow-hidden aspect-[16/10] bg-black/40">
-                  <img
-                    src={geminiImg}
-                    alt="Custom Poster Printing Preview"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
-                </div>
-
-                {/* Floating Meta Bar */}
-                <div
-                  className={`mt-4 p-3 rounded-xl flex items-center justify-between text-xs transition-colors duration-300 ${
-                    darkMode ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="font-semibold">300 GSM Archival Pigment Matte</span>
+            {/* Dynamically Scaled Physical Frame */}
+            <div
+              className="transition-[width] duration-300 ease-expo-out mx-auto"
+              style={{ width: `${selectedSize.widthPct}%`, maxWidth: '320px' }}
+            >
+              <div className={`p-3 shadow-frame transition-colors duration-200 ${selectedFrame.frameBg}`}>
+                <div className="p-2.5 bg-white">
+                  <div className="relative aspect-[3/4] w-full overflow-hidden border border-subtle bg-muted-bg">
+                    <img
+                      src={samplePoster}
+                      alt="Custom framed poster preview at VYBE Studio"
+                      loading="lazy"
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-2.5 left-2.5 bg-canvas/95 border border-grid px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink tabular-nums">
+                      300 GSM · {selectedSize.name}
+                    </span>
                   </div>
-                  <span className="font-bold text-purple-600 dark:text-purple-300">Custom Made in BD</span>
                 </div>
               </div>
-            </m.div>
+            </div>
           </div>
 
-          {/* Right Column: Editorial & Steps */}
-          <div className="lg:col-span-6 order-1 lg:order-2">
-            <m.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ duration: 0.5 }}
-            >
-              <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase mb-4 bg-purple-500/10 border border-purple-500/20 ${
-                darkMode ? 'text-purple-300' : 'text-purple-700'
-              }`}>
-                Chapter 02 · Made For You
-              </span>
-
-              <h2
-                className={`text-3xl sm:text-4xl lg:text-5xl font-bold font-heading mb-4 tracking-tight leading-tight ${
-                  darkMode ? 'text-white' : 'text-gray-950'
-                }`}
-              >
-                Your Vision.{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-500">
-                  Framed to Perfection.
-                </span>
-              </h2>
-
-              <p
-                className={`text-base sm:text-lg mb-8 leading-relaxed ${
-                  darkMode ? 'text-white/80' : 'text-gray-700'
-                }`}
-              >
-                Can't find your exact aesthetic? Upload any image, fan art, or memory. We print with archival inks on heavy 300 GSM matte stock and build a museum-grade frame to match.
+          {/* Interactive Frame & Size Switchers */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-subtle">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-2">
+                Frame Bezel
               </p>
-
-              {/* 3 Step Cards */}
-              <div className="space-y-4 mb-8">
-                {steps.map((step) => {
-                  const Icon = step.icon;
-                  return (
-                    <div
-                      key={step.num}
-                      className={`p-3.5 sm:p-4 rounded-xl border flex items-start gap-4 transition-colors duration-300 ${
-                        darkMode
-                          ? 'bg-white/5 border-white/10 hover:border-purple-500/40'
-                          : 'bg-white border-gray-200 hover:border-purple-400 shadow-sm'
-                      }`}
-                    >
-                      <div className={`p-2 rounded-lg bg-purple-500/10 mt-0.5 ${darkMode ? 'text-purple-300' : 'text-purple-700'}`}>
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h3 className={`text-sm sm:text-base font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                          {step.title}
-                        </h3>
-                        <p className={`text-xs sm:text-sm mt-0.5 ${darkMode ? 'text-white/80' : 'text-gray-700'}`}>
-                          {step.desc}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="flex flex-wrap gap-1.5">
+                {FRAME_STYLES.map((frame) => (
+                  <button
+                    key={frame.id}
+                    type="button"
+                    onClick={() => setSelectedFrame(frame)}
+                    className={`min-h-[36px] px-2.5 py-1 border font-mono text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      selectedFrame.id === frame.id
+                        ? 'bg-ink text-canvas border-ink'
+                        : 'bg-surface text-ink border-subtle hover:border-grid'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 border border-grid/50 inline-block"
+                      style={{ backgroundColor: frame.swatch }}
+                      aria-hidden="true"
+                    />
+                    <span>{frame.label}</span>
+                  </button>
+                ))}
               </div>
+            </div>
 
-              {/* CTA */}
-              <Link
-                to="/customize"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-full font-bold text-sm sm:text-base bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-              >
-                <span>Create Custom Poster</span>
-                <FiArrowRight className="w-4 h-4" />
-              </Link>
-            </m.div>
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-2">
+                Format Scale
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {SCALE_SIZES.map((sz) => (
+                  <button
+                    key={sz.name}
+                    type="button"
+                    onClick={() => setSelectedSize(sz)}
+                    className={`min-h-[36px] min-w-[40px] px-2 border font-mono text-xs cursor-pointer transition-colors ${
+                      selectedSize.name === sz.name
+                        ? 'bg-vermilion text-white border-vermilion'
+                        : 'bg-surface text-ink border-subtle hover:border-grid'
+                    }`}
+                  >
+                    {sz.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Studio Manifesto & CTA */}
+        <div className="lg:col-span-6 p-6 sm:p-10 lg:p-14 flex flex-col justify-center gap-6">
+          <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion font-semibold">
+            CHAPTER 03 · CUSTOM PRINT STUDIO
+          </p>
+
+          <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.02] text-ink">
+            <RevealText>Upload Your Art.</RevealText>{' '}
+            <span className="block text-ink-secondary">We Frame &amp; Deliver.</span>
+          </h2>
+
+          <p className="text-base text-ink-secondary leading-relaxed max-w-lg">
+            Turn personal photography, album covers, illustrations, or minimal typography into
+            archival 300 GSM wall prints. Real-time DPI verification, bespoke text overlays, and
+            solid wood or matte frames reviewed by our print technicians before production.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-y border-subtle py-5">
+            <div className="flex items-start gap-2.5">
+              <LuUpload className="w-4 h-4 text-vermilion shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-mono text-xs font-semibold text-ink">Direct Upload</p>
+                <p className="text-xs text-ink-muted">High-res JPG, PNG, WebP</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <LuLayers className="w-4 h-4 text-vermilion shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-mono text-xs font-semibold text-ink">300 GSM Matte</p>
+                <p className="text-xs text-ink-muted">Non-glare archival ink</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <LuMaximize2 className="w-4 h-4 text-vermilion shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-mono text-xs font-semibold text-ink">A5 to A3</p>
+                <p className="text-xs text-ink-muted">Custom inch ratios</p>
+              </div>
+            </div>
           </div>
 
+          <div>
+            <Link
+              to="/customize"
+              className="min-h-[48px] px-7 py-3.5 bg-vermilion text-white hover:bg-vermilion-hover font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-2.5 rounded-control transition-colors"
+            >
+              <span>Launch Custom Studio</span>
+              <LuArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </div>
     </section>

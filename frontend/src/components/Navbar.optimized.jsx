@@ -1,816 +1,551 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { FiShoppingCart, FiUser, FiMenu, FiX, FiLogOut, FiPackage, FiMoon, FiSun, FiSearch, FiChevronDown, FiEdit } from 'react-icons/fi';
+import {
+  LuShoppingBag,
+  LuUser,
+  LuMenu,
+  LuX,
+  LuSearch,
+  LuChevronDown,
+  LuLogOut,
+  LuPackage,
+  LuShield,
+  LuArrowUpRight,
+} from 'react-icons/lu';
 import { useAuthStore, useCartStore } from '../store';
 import { authAPI, productsAPI } from '../api';
-import toast from 'react-hot-toast';
+import { MEGA_MENU_GROUPS } from '../constants/categories';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import Modal from './ui/Modal';
+import CartDrawer from './CartDrawer';
+import toast from 'react-hot-toast';
 
-// ─── Category images (same as CollectionGrid / Shop by Passion) ───────────────
-import footballImg    from './images/FOOTBALL.webp';
-import carsImg        from './images/CARS.webp';
-import bikesImg       from './images/BIKES.webp';
-import f1Img          from './images/F1.webp';
-import seriesImg      from './images/SERIES.webp';
-import moviesImg      from './images/MOVIES.webp';
-import musicImg       from './images/MUSIC.webp';
-import gamesImg       from './images/GAMES.webp';
-import animeImg       from './images/ANIME.webp';
-import motivationalImg from './images/MOTIVATIONAL.webp';
-import catPostersImg   from './images/CAT_POSTERS.webp';
-import hyperBeastImg   from './images/HYPER_BEAST.webp';
-import homeDecorImg   from './images/HOME_DECOR.webp';
-import solarWobblerImg from './images/SOLAR_WOBBLER.webp';
-import geminiImg       from './images/gemini.webp';
+export default function Navbar() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, isAuthenticated, logout } = useAuthStore();
+  const itemCount = useCartStore((s) => s.getItemCount());
 
-// ─── Category data with images ────────────────────────────────────────────────
-const CATEGORY_GROUPS = [
-  {
-    group: 'Sports',
-    items: [
-      { value: 'football',    label: 'Football',     img: footballImg,     tagline: 'Icons of the beautiful game' },
-      { value: 'f1',          label: 'Formula 1',    img: f1Img,           tagline: 'Speed legends & racing icons' },
-      { value: 'bikes',       label: 'Bikes',         img: bikesImg,       tagline: 'Ride the wall art' },
-    ],
-  },
-  {
-    group: 'Culture',
-    items: [
-      { value: 'anime',       label: 'Anime',         img: animeImg,       tagline: 'Unleash your inner otaku' },
-      { value: 'games',       label: 'Gaming',         img: gamesImg,      tagline: 'Level up your room' },
-      { value: 'movies',      label: 'Movies',         img: moviesImg,     tagline: 'Cinema on your wall' },
-      { value: 'tv-series',   label: 'TV Series',      img: seriesImg,     tagline: 'Your favourite shows' },
-      { value: 'music',       label: 'Music',          img: musicImg,      tagline: 'Feel the beat every day' },
-    ],
-  },
-  {
-    group: 'Style',
-    items: [
-      { value: 'cars',          label: 'Cars',           img: carsImg,         tagline: 'Dream machines on walls' },
-      { value: 'motivational',  label: 'Motivational',   img: motivationalImg, tagline: 'Fuel your hustle' },
-      { value: 'cat-posters',   label: 'Cat Posters',    img: catPostersImg,   tagline: 'Purr-fect aesthetic wall art' },
-      { value: 'hyper-beast',   label: 'Hyper Beast',    img: hyperBeastImg,   tagline: 'Neon psychedelic beast art' },
-    ],
-  },
-];
+  const [megaOpen, setMegaOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
 
-const FEATURED_COLLECTIONS = [
-  {
-    label: 'Solar Wobbler',
-    link: '/solar-wobbler',
-    img: solarWobblerImg,
-    badge: '✨ Kinetic Art',
-    badgeColor: 'amber',
-    desc: 'Light-powered perpetual companion',
-  },
-  {
-    label: 'Home Decor',
-    link: '/home-decor',
-    img: homeDecorImg,
-    badge: '🖼️ Wall Decor',
-    badgeColor: 'purple',
-    desc: 'Frames, canvas & room styling',
-  },
-  {
-    label: 'Custom Poster',
-    link: '/customize',
-    img: geminiImg,
-    badge: '🎨 Make It Yours',
-    badgeColor: 'pink',
-    desc: 'Upload design & print custom vibe',
-  },
-];
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-const cleanName = (name = '') =>
-  name
-    .replace(/\s*\|\|\s*#\d+/g, '')
-    .replace(/\s*#\d+$/g, '')
-    .replace(/\s*\(\d+\)$/g, '')
-    .replace(/\s*-\s*\d+$/g, '')
-    .replace(/^\d+\.\s*/g, '')
-    .trim();
+  const megaRef = useRef(null);
+  const accountRef = useRef(null);
+  const searchInputRef = useRef(null);
 
-// ─── Main component ───────────────────────────────────────────────────────────
-export default function NavbarOptimized() {
-  const [mobileOpen, setMobileOpen]       = useState(false);
-  const [shopOpen, setShopOpen]           = useState(false);
-  const [userMenuOpen, setUserMenuOpen]   = useState(false);
-  const [darkMode, setDarkMode]           = useState(false);
-  const [scrolled, setScrolled]           = useState(false);
-  const [hoveredItem, setHoveredItem]     = useState(null);  // tracks hovered category item
-
-  // Search
-  const [searchQuery, setSearchQuery]         = useState('');
-  const [suggestions, setSuggestions]         = useState([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const searchRef     = useRef(null);
-  const searchTimer   = useRef(null);
-  const shopRef       = useRef(null);
-  const userMenuRef   = useRef(null);
-  const shopTimer     = useRef(null); // delay close to avoid flicker
-
-  const { isAuthenticated, user, logout } = useAuthStore();
-  const itemCount = useCartStore(s => s.getItemCount());
-  const navigate  = useNavigate();
-  const location  = useLocation();
-
-  /* ── Scroll shadow ── */
+  // Close menus on route change
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    setMegaOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname, location.search]);
+
+  // Global Cmd+K / Ctrl+K shortcut for instant search
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+      if (e.key === 'Escape') {
+        setMegaOpen(false);
+        setAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  /* ── Close on route change ── */
+  // Outside click handlers
   useEffect(() => {
-    setMobileOpen(false);
-    setShopOpen(false);
-    setUserMenuOpen(false);
-  }, [location.pathname]);
-
-  /* ── Click-outside handlers ── */
-  useEffect(() => {
-    const handler = e => {
-      if (shopRef.current && !shopRef.current.contains(e.target)) setShopOpen(false);
+    const onClickOutside = (e) => {
+      if (megaRef.current && !megaRef.current.contains(e.target)) {
+        setMegaOpen(false);
+      }
+      if (accountRef.current && !accountRef.current.contains(e.target)) {
+        setAccountMenuOpen(false);
+      }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
 
+  // Focus search input when modal opens
   useEffect(() => {
-    const handler = e => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setUserMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+    if (searchOpen) {
+      setTimeout(() => searchInputRef.current?.focus(), 40);
+    }
+  }, [searchOpen]);
 
+  // Debounced live product search
   useEffect(() => {
-    const handler = e => {
-      if (searchRef.current && !searchRef.current.contains(e.target)) setShowSuggestions(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  /* ── Theme init ── */
-  useEffect(() => {
-    const applyTheme = isDark => {
-      setDarkMode(isDark);
-      document.documentElement.classList.toggle('dark', isDark);
-    };
-    const saved = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    applyTheme(saved ? saved === 'dark' : prefersDark);
-
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onSystem = e => { if (!localStorage.getItem('theme')) applyTheme(e.matches); };
-    const onStorage = () => {
-      const t = localStorage.getItem('theme');
-      if (t) applyTheme(t === 'dark');
-    };
-    mq.addEventListener('change', onSystem);
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('themeChange', onStorage);
-    return () => {
-      mq.removeEventListener('change', onSystem);
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener('themeChange', onStorage);
-    };
-  }, []);
-
-  const toggleTheme = () => {
-    const next = !darkMode;
-    localStorage.setItem('theme', next ? 'dark' : 'light');
-    setDarkMode(next);
-    document.documentElement.classList.toggle('dark', next);
-    window.dispatchEvent(new Event('themeChange'));
-  };
-
-  /* ── Logout ── */
-  const handleLogout = async () => {
-    try { await authAPI.logout(); logout(); toast.success('Logged out'); navigate('/'); } catch {}
-  };
-
-  /* ── Search ── */
-  const fetchSuggestions = useCallback(q => {
-    clearTimeout(searchTimer.current);
-    if (!q || q.trim().length < 2) { setSuggestions([]); setShowSuggestions(false); return; }
-    searchTimer.current = setTimeout(async () => {
+    if (!searchOpen) return;
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearching(true);
       try {
-        const res = await productsAPI.searchSuggestions(q.trim());
-        setSuggestions(res.data || []);
-        setShowSuggestions(true);
-      } catch { setShowSuggestions(false); }
-    }, 250);
-  }, []);
+        const res = await productsAPI.getAll({ search: q, limit: 6 });
+        setSearchResults(res.products || res.data || []);
+      } catch {
+        setSearchResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 240);
+    return () => clearTimeout(timer);
+  }, [searchQuery, searchOpen]);
 
-  const submitSearch = q => {
-    const term = (q || searchQuery).trim();
-    if (!term) return;
-    setShowSuggestions(false); setSearchQuery(''); setMobileOpen(false);
-    navigate(`/products?search=${encodeURIComponent(term)}`);
+  const handleLogout = async () => {
+    try {
+      await authAPI.logout();
+    } catch {
+      // clear local state regardless
+    }
+    logout();
+    setAccountMenuOpen(false);
+    toast.success('Signed out');
+    navigate('/');
   };
 
-  /* ── Shop hover with slight delay to avoid flicker ── */
-  const openShop = () => {
-    clearTimeout(shopTimer.current);
-    setShopOpen(true);
-  };
-  const closeShop = () => {
-    shopTimer.current = setTimeout(() => setShopOpen(false), 120);
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    setSearchOpen(false);
+    navigate(q ? `/products?search=${encodeURIComponent(q)}` : '/products');
   };
 
-  const dk = darkMode;
-
-  // Nav bar background — starts transparent, frosted glass on scroll
-  const navBg = scrolled
-    ? dk
-      ? 'bg-[#0B0B10]/90 backdrop-blur-2xl border-white/[0.07] shadow-[0_1px_0_rgba(255,255,255,0.07)]'
-      : 'bg-white/90 backdrop-blur-2xl border-black/[0.08] shadow-[0_1px_0_rgba(0,0,0,0.07)]'
-    : dk
-      ? 'bg-[#0B0B10]/50 backdrop-blur-md border-transparent'
-      : 'bg-white/60 backdrop-blur-md border-transparent';
-
-  // Preview item: defaults to first category in first group
-  const allItems = CATEGORY_GROUPS.flatMap(g => g.items);
-  const previewItem = hoveredItem || allItems[0];
+  const isActive = (path) => location.pathname === path;
 
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ${navBg}`}
-    >
-      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-[52px] md:h-[60px]">
-
-          {/* ── Logo ── */}
-          <Link to="/" className="flex-shrink-0 select-none min-h-[44px] inline-flex items-center" aria-label="VYBE home">
-            <span
-              className="font-heading font-black text-[1.65rem] tracking-tight leading-none"
-              style={{ letterSpacing: '-0.02em' }}
+    <>
+      <header className="sticky top-0 z-40 bg-canvas/95 backdrop-blur-md border-b border-grid">
+        <div className="max-w-rail mx-auto px-4 h-16 flex items-center justify-between gap-4">
+          {/* Left: Mobile menu + Architectural Wordmark */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden min-w-[44px] min-h-[44px] -ml-2 inline-flex items-center justify-center text-ink hover:bg-surface rounded-control cursor-pointer"
             >
-              <span className={dk ? 'text-white' : 'text-[#0B0B10]'}>VY</span>
-              <span className="text-[#8B5CF6]">BE</span>
-            </span>
-          </Link>
+              <LuMenu className="w-5 h-5" aria-hidden="true" />
+            </button>
 
-          {/* ── Desktop nav links ── */}
-          <nav className="hidden md:flex items-center" aria-label="Primary">
-            {/* Shop with mega-dropdown */}
-            <div
-              ref={shopRef}
-              className="relative"
-              onMouseEnter={openShop}
-              onMouseLeave={closeShop}
+            <Link
+              to="/"
+              aria-label="VYBE Home"
+              className="inline-flex items-center gap-2.5 group focus-visible:outline-vermilion"
             >
+              <span className="w-7 h-7 bg-ink text-canvas font-display font-bold text-sm inline-flex items-center justify-center border border-grid group-hover:bg-vermilion group-hover:border-vermilion group-hover:text-white transition-colors">
+                V
+              </span>
+              <span className="font-display font-bold text-xl tracking-tight text-ink">
+                VYBE
+              </span>
+              <span className="hidden xl:inline font-mono text-[10px] uppercase tracking-widest text-ink-muted border-l border-subtle pl-2.5">
+                BD · ARCHIVAL
+              </span>
+            </Link>
+          </div>
+
+          {/* Center: Swiss Primary Navigation (max 6 top-level items) */}
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
+            {/* Mega-menu trigger */}
+            <div ref={megaRef} className="relative">
               <button
-                onClick={() => navigate('/products')}
-                aria-expanded={shopOpen}
-                aria-haspopup="true"
-                className={`apple-nav-link ${dk ? 'apple-nav-link--dark' : 'apple-nav-link--light'}`}
+                type="button"
+                aria-expanded={megaOpen}
+                onClick={() => setMegaOpen((prev) => !prev)}
+                className={`min-h-[44px] px-3.5 text-sm font-medium inline-flex items-center gap-1.5 rounded-control transition-colors cursor-pointer ${
+                  megaOpen ? 'bg-ink text-canvas' : 'text-ink-secondary hover:text-ink hover:bg-surface'
+                }`}
               >
-                Shop
-                <FiChevronDown
-                  className="w-3 h-3 ml-0.5 opacity-60 transition-transform duration-200"
-                  style={{ transform: shopOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                <span>Collections</span>
+                <LuChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${megaOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
                 />
               </button>
 
-              {/* ── Mega dropdown (mounted only when open) ── */}
-              {shopOpen && (
-              <div
-                className={`
-                  absolute top-full left-1/2 -translate-x-1/2 mt-[13px]
-                  w-[720px] rounded-2xl overflow-hidden
-                  border transition-all duration-[220ms] ease-out origin-top
-                  shadow-[0_24px_64px_rgba(0,0,0,0.32)]
-                  ${dk
-                    ? 'bg-[#111117] border-white/[0.1]'
-                    : 'bg-[#FAFAFA] border-black/[0.08]'
-                  }
-                `}
-                role="menu"
-                aria-label="Shop categories"
-                onMouseEnter={openShop}
-                onMouseLeave={closeShop}
-              >
-                {/* ── Upper: Categories Grid + Live Category Preview ── */}
-                <div className="flex">
-                  {/* Left: Category columns */}
-                  <div className="flex-1 p-5 pr-4">
-                    {CATEGORY_GROUPS.map(group => (
-                      <div key={group.group} className="mb-4 last:mb-0">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B5CF6] mb-2">
-                          {group.group}
+              {megaOpen && (
+                <div className="fixed left-0 right-0 top-[calc(38px+64px)] z-50 border-b border-grid bg-canvas shadow-frame">
+                  <div className="max-w-rail mx-auto px-6 py-7 grid grid-cols-12 gap-6">
+                    {MEGA_MENU_GROUPS.map((grp) => (
+                      <div key={grp.group} className="col-span-3 border-r border-subtle pr-4 last:border-r-0">
+                        <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-3 font-semibold">
+                          {grp.group}
                         </p>
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-                          {group.items.map(cat => (
-                            <button
-                              key={cat.value}
-                              role="menuitem"
-                              onMouseEnter={() => setHoveredItem(cat)}
-                              onMouseLeave={() => setHoveredItem(null)}
-                              onClick={() => { navigate(`/products?category=${cat.value}`); setShopOpen(false); }}
-                              className={`
-                                group text-left py-1.5 px-2.5 rounded-lg text-[13px] font-medium
-                                transition-all duration-150 flex items-center gap-2.5
-                                ${dk
-                                  ? 'text-[#B0ACBE] hover:text-white hover:bg-white/[0.07]'
-                                  : 'text-[#424245] hover:text-[#0B0B10] hover:bg-black/[0.05]'
-                                }
-                              `}
-                            >
-                              {/* Thumbnail */}
-                              <span
-                                className="w-7 h-7 rounded-md overflow-hidden flex-shrink-0 bg-white/5"
-                                style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.2)' }}
+                        <ul className="grid grid-cols-1 gap-1 max-h-[300px] overflow-y-auto">
+                          {grp.items.map((item) => (
+                            <li key={item.value}>
+                              <Link
+                                to={`/products?category=${item.value}`}
+                                onClick={() => setMegaOpen(false)}
+                                className="flex items-center justify-between py-1.5 px-2 text-sm text-ink-secondary hover:text-ink hover:bg-surface rounded-control transition-colors"
                               >
-                                <img
-                                  src={cat.img}
-                                  alt={cat.label}
-                                  loading="lazy"
-                                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                                />
-                              </span>
-                              <span>{cat.label}</span>
-                            </button>
+                                <span>{item.label}</span>
+                                <LuArrowUpRight className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
+                              </Link>
+                            </li>
                           ))}
-                        </div>
+                        </ul>
                       </div>
                     ))}
 
-                    {/* "View all" link */}
-                    <button
-                      onClick={() => { navigate('/products'); setShopOpen(false); }}
-                      className={`mt-2.5 text-[12px] font-semibold transition-colors flex items-center gap-1 ${dk ? 'text-[#8B5CF6] hover:text-[#a78bfa]' : 'text-[#8B5CF6] hover:text-[#7c3aed]'}`}
-                    >
-                      <span>View all poster collections</span>
-                      <span>→</span>
-                    </button>
-                  </div>
-
-                  {/* Right: Large preview card */}
-                  <div
-                    className={`w-56 flex-shrink-0 border-l relative overflow-hidden flex flex-col justify-end ${dk ? 'border-white/[0.08] bg-[#0c0b11]' : 'border-black/[0.06] bg-[#f5f5f7]'}`}
-                    style={{ minHeight: '290px' }}
-                  >
-                    <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                      {/* Preview image with crossfade */}
-                      {allItems.map(item => (
-                        <img
-                          key={item.value}
-                          src={item.img}
-                          alt={item.label}
-                          loading="lazy"
-                          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
-                          style={{ opacity: previewItem?.value === item.value ? 1 : 0 }}
-                        />
-                      ))}
-                      {/* Overlay gradient */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
-                    </div>
-
-                    {/* Label & CTA */}
-                    <div className="relative z-10 p-4">
-                      <p className="text-white font-bold text-[15px] leading-tight drop-shadow">{previewItem?.label}</p>
-                      <p className="text-white/80 text-[11px] mt-0.5 leading-tight drop-shadow">{previewItem?.tagline}</p>
-                      <button
-                        onClick={() => { navigate(`/products?category=${previewItem?.value}`); setShopOpen(false); }}
-                        className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#A78BFA] hover:text-white transition-colors"
+                    {/* Featured Editions Column */}
+                    <div className="col-span-3 flex flex-col gap-3">
+                      <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted font-semibold">
+                        Special Exhibitions
+                      </p>
+                      <Link
+                        to="/solar-wobbler"
+                        onClick={() => setMegaOpen(false)}
+                        className="p-3 border border-subtle hover:border-grid bg-surface transition-colors block"
                       >
-                        Shop {previewItem?.label} →
-                      </button>
+                        <span className="font-mono text-[10px] uppercase tracking-widest text-vermilion block">
+                          Kinetic Desk Art
+                        </span>
+                        <span className="font-display text-base font-bold text-ink">
+                          Solar Wobbler
+                        </span>
+                      </Link>
+                      <Link
+                        to="/home-decor"
+                        onClick={() => setMegaOpen(false)}
+                        className="p-3 border border-subtle hover:border-grid bg-surface transition-colors block"
+                      >
+                        <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted block">
+                          Framed Canvases
+                        </span>
+                        <span className="font-display text-base font-bold text-ink">
+                          Home Decor
+                        </span>
+                      </Link>
+                      <Link
+                        to="/customize"
+                        onClick={() => setMegaOpen(false)}
+                        className="p-3 border border-grid bg-ink text-canvas hover:bg-vermilion hover:border-vermilion transition-colors block"
+                      >
+                        <span className="font-mono text-[10px] uppercase tracking-widest opacity-80 block">
+                          300 GSM Bespoke
+                        </span>
+                        <span className="font-display text-base font-bold">
+                          Custom Print Studio →
+                        </span>
+                      </Link>
                     </div>
                   </div>
-                </div>
-
-                {/* ── High-Visibility Showcase: Home Decor & Solar Wobbler & Custom Poster ── */}
-                <div className={`border-t px-4 py-3.5 ${
-                  dk ? 'border-white/[0.08] bg-[#0A0910]' : 'border-black/[0.06] bg-[#f9f8fa]'
-                }`}>
-                  <div className="flex items-center justify-between mb-2 px-0.5">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8B5CF6]">
-                      Special Collections
-                    </span>
-                    <span className={`text-[11px] font-medium ${dk ? 'text-white/45' : 'text-gray-500'}`}>
-                      Original Creations &amp; Decor
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {FEATURED_COLLECTIONS.map(item => {
-                      const isAmber = item.badgeColor === 'amber';
-                      const isPurple = item.badgeColor === 'purple';
-                      
-                      const cardTheme = dk
-                        ? isAmber
-                          ? 'border-amber-500/35 bg-amber-500/[0.08] hover:border-amber-400 hover:bg-amber-500/[0.15]'
-                          : isPurple
-                          ? 'border-purple-500/35 bg-purple-500/[0.08] hover:border-purple-400 hover:bg-purple-500/[0.15]'
-                          : 'border-pink-500/35 bg-pink-500/[0.08] hover:border-pink-400 hover:bg-pink-500/[0.15]'
-                        : isAmber
-                        ? 'border-amber-300 bg-amber-50/90 hover:border-amber-500 hover:bg-amber-100'
-                        : isPurple
-                        ? 'border-purple-300 bg-purple-50/90 hover:border-purple-500 hover:bg-purple-100'
-                        : 'border-pink-300 bg-pink-50/90 hover:border-pink-500 hover:bg-pink-100';
-
-                      const badgeStyle = isAmber
-                        ? 'bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                        : isPurple
-                        ? 'bg-purple-500/25 text-purple-700 dark:text-purple-300 border border-purple-500/30'
-                        : 'bg-pink-500/25 text-pink-700 dark:text-pink-300 border border-pink-500/30';
-
-                      return (
-                        <Link
-                          key={item.label}
-                          to={item.link}
-                          onClick={() => setShopOpen(false)}
-                          className={`group flex items-center gap-3 p-2.5 rounded-xl border transition-all duration-200 ${cardTheme}`}
-                        >
-                          <div className="w-11 h-11 rounded-lg overflow-hidden flex-shrink-0 bg-black/10 shadow-sm border border-black/5 dark:border-white/10">
-                            <img
-                              src={item.img}
-                              alt={item.label}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                              loading="lazy"
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className={`text-[13px] font-bold truncate ${dk ? 'text-white' : 'text-gray-900'}`}>
-                                {item.label}
-                              </span>
-                            </div>
-                            <div className="mt-0.5">
-                              <span className={`inline-block text-[9.5px] font-bold px-1.5 py-0.2 rounded-full leading-tight ${badgeStyle}`}>
-                                {item.badge}
-                              </span>
-                            </div>
-                            <p className={`text-[10.5px] truncate mt-1 ${dk ? 'text-white/70' : 'text-gray-600'}`}>
-                              {item.desc}
-                            </p>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-              )}
-            </div>
-
-            <NavItem to="/products"      dk={dk}>All Posters</NavItem>
-            <NavItem to="/customize"     dk={dk}>Customize</NavItem>
-            <NavItem to="/solar-wobbler" dk={dk}>Solar Wobbler</NavItem>
-            {isAuthenticated && user?.role === 'admin' && (
-              <NavItem to="/admin" dk={dk}>Admin</NavItem>
-            )}
-          </nav>
-
-          {/* ── Right: Search, Cart, User, Theme ── */}
-          <div className="hidden md:flex items-center gap-1.5">
-
-            {/* Search */}
-            <div className="relative" ref={searchRef}>
-              <div className={`
-                flex items-center gap-2 px-3 py-2 rounded-full border text-[13px]
-                transition-all duration-200
-                focus-within:ring-2 focus-within:ring-[#8B5CF6]/30 focus-within:border-[#8B5CF6]/50
-                ${dk
-                  ? 'bg-white/[0.06] border-white/[0.1] text-white'
-                  : 'bg-black/[0.04] border-black/[0.08] text-[#0B0B10]'
-                }
-              `}>
-                <FiSearch className="w-3.5 h-3.5 flex-shrink-0 opacity-40" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={e => { setSearchQuery(e.target.value); fetchSuggestions(e.target.value); }}
-                  onKeyDown={e => { if (e.key === 'Enter') submitSearch(); if (e.key === 'Escape') setShowSuggestions(false); }}
-                  onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
-                  placeholder="Search VYBE…"
-                  aria-label="Search products"
-                  aria-autocomplete="list"
-                  className={`bg-transparent outline-none w-32 lg:w-44 ${dk ? 'placeholder:text-white/55' : 'placeholder:text-gray-600'}`}
-                />
-                {searchQuery && (
-                  <button onClick={() => { setSearchQuery(''); setSuggestions([]); setShowSuggestions(false); }} aria-label="Clear search" className="min-w-[28px] min-h-[28px] flex items-center justify-center">
-                    <FiX className="w-3.5 h-3.5 opacity-70 hover:opacity-100 transition-opacity" />
-                  </button>
-                )}
-              </div>
-
-              {showSuggestions && suggestions.length > 0 && (
-                <div className={`absolute top-full left-0 mt-2 rounded-xl shadow-2xl border overflow-hidden z-[100] min-w-[280px] ${
-                  dk ? 'bg-[#111117] border-white/[0.08]' : 'bg-white border-black/[0.08]'
-                }`}>
-                  <div className="max-h-72 overflow-y-auto">
-                    {suggestions.map(p => (
-                      <button
-                        key={p._id}
-                        onMouseDown={e => { e.preventDefault(); setShowSuggestions(false); setSearchQuery(''); navigate(`/products/${p._id}`); }}
-                        className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${
-                          dk ? 'hover:bg-white/[0.05] text-[#B0ACBE]' : 'hover:bg-black/[0.04] text-[#424245]'
-                        }`}
-                      >
-                        {p.thumbnail && <img src={optimizeCloudinaryUrl(p.thumbnail, 120)} alt="" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" loading="lazy" decoding="async" />}
-                        <div className="flex-1 min-w-0">
-                          <div className="text-[13px] font-medium truncate">{cleanName(p.name)}</div>
-                          <div className={`text-[11px] ${dk ? 'text-[#6B6B7A]' : 'text-[#86868B]'}`}>{p.category}</div>
-                        </div>
-                        {p.basePrice && <span className="text-[13px] font-semibold text-[#8B5CF6] flex-shrink-0">৳{p.basePrice}</span>}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    onMouseDown={e => { e.preventDefault(); submitSearch(); }}
-                    className={`w-full py-2.5 text-[11px] font-semibold uppercase tracking-wider border-t transition-colors ${
-                      dk ? 'border-white/[0.06] text-[#8B5CF6] hover:bg-white/[0.04]' : 'border-black/[0.06] text-[#8B5CF6] hover:bg-black/[0.02]'
-                    }`}
-                  >
-                    View all results →
-                  </button>
                 </div>
               )}
             </div>
 
-            {/* Cart */}
             <Link
-              to="/cart"
-              aria-label={`Cart${itemCount > 0 ? `, ${itemCount} items` : ''}`}
-              className={`nav-icon-btn ${dk ? 'nav-icon-btn--dark' : 'nav-icon-btn--light'}`}
+              to="/products"
+              className={`min-h-[44px] px-3.5 text-sm font-medium inline-flex items-center rounded-control transition-colors ${
+                isActive('/products') ? 'text-vermilion font-semibold' : 'text-ink-secondary hover:text-ink hover:bg-surface'
+              }`}
             >
-              <FiShoppingCart className="w-[18px] h-[18px]" />
-              {itemCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#8B5CF6] text-white text-[10px] font-bold flex items-center justify-center">
-                  {itemCount > 9 ? '9+' : itemCount}
-                </span>
-              )}
+              All Posters
             </Link>
 
-            {/* User */}
-            <div className="relative" ref={userMenuRef}>
+            <Link
+              to="/customize"
+              className={`min-h-[44px] px-3.5 text-sm font-medium inline-flex items-center rounded-control transition-colors ${
+                isActive('/customize') ? 'text-vermilion font-semibold' : 'text-ink-secondary hover:text-ink hover:bg-surface'
+              }`}
+            >
+              Custom Studio
+            </Link>
+
+            <Link
+              to="/solar-wobbler"
+              className={`min-h-[44px] px-3.5 text-sm font-medium inline-flex items-center rounded-control transition-colors ${
+                isActive('/solar-wobbler') ? 'text-vermilion font-semibold' : 'text-ink-secondary hover:text-ink hover:bg-surface'
+              }`}
+            >
+              Solar Wobbler
+            </Link>
+
+            <Link
+              to="/my-orders"
+              className={`min-h-[44px] px-3.5 text-sm font-medium inline-flex items-center rounded-control transition-colors ${
+                isActive('/my-orders') ? 'text-vermilion font-semibold' : 'text-ink-secondary hover:text-ink hover:bg-surface'
+              }`}
+            >
+              Orders
+            </Link>
+          </nav>
+
+          {/* Right: Command Search, Account, Cart Drawer */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search posters (Command+K)"
+              className="min-h-[44px] min-w-[44px] md:px-3 inline-flex items-center justify-center gap-2 border border-subtle hover:border-grid bg-surface/70 rounded-control text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+            >
+              <LuSearch className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden md:inline text-xs font-mono">Search</span>
+              <kbd className="hidden xl:inline font-mono text-[10px] px-1.5 py-0.5 bg-canvas border border-subtle text-ink-muted">
+                ⌘K
+              </kbd>
+            </button>
+
+            {/* Account */}
+            <div ref={accountRef} className="relative">
               {isAuthenticated ? (
                 <>
                   <button
-                    onClick={() => setUserMenuOpen(v => !v)}
+                    type="button"
+                    aria-expanded={accountMenuOpen}
                     aria-label="Account menu"
-                    aria-expanded={userMenuOpen}
-                    className={`nav-icon-btn ${dk ? 'nav-icon-btn--dark' : 'nav-icon-btn--light'}`}
+                    onClick={() => setAccountMenuOpen((prev) => !prev)}
+                    className="min-w-[44px] min-h-[44px] px-2.5 inline-flex items-center justify-center gap-1.5 border border-subtle hover:border-grid rounded-control text-ink hover:bg-surface cursor-pointer"
                   >
-                    <FiUser className="w-[18px] h-[18px]" />
+                    <LuUser className="w-4 h-4" aria-hidden="true" />
+                    <span className="hidden md:inline text-xs font-mono uppercase tracking-wider max-w-[80px] truncate">
+                      {user?.name?.split(' ')[0] || 'Account'}
+                    </span>
                   </button>
 
-                  {userMenuOpen && (
-                  <div className={`
-                    absolute right-0 mt-2 w-52 rounded-2xl shadow-2xl border overflow-hidden
-                    ${dk ? 'bg-[#111117] border-white/[0.08]' : 'bg-white border-black/[0.08]'}
-                  `}>
-                    <div className={`px-4 py-3.5 border-b ${dk ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
-                      <p className={`text-[13px] font-semibold ${dk ? 'text-white' : 'text-[#0B0B10]'}`}>{user?.name || 'Account'}</p>
-                      <p className={`text-[11px] truncate mt-0.5 ${dk ? 'text-[#A1A1B5]' : 'text-[#4B5563]'}`}>{user?.email}</p>
-                    </div>
-                    <div className="py-1.5">
-                      <DropdownItem to="/account" onClick={() => setUserMenuOpen(false)} dk={dk} icon={<FiUser />}>My Account</DropdownItem>
-                      <DropdownItem to="/my-orders" onClick={() => setUserMenuOpen(false)} dk={dk} icon={<FiPackage />}>My Orders</DropdownItem>
-                    </div>
-                    <div className={`border-t py-1.5 ${dk ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
-                      <button
-                        onClick={() => { handleLogout(); setUserMenuOpen(false); }}
-                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-[13px] transition-colors ${
-                          dk ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'
-                        }`}
+                  {accountMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-56 bg-elevated border border-grid shadow-frame z-50 py-1">
+                      <div className="px-4 py-2.5 border-b border-subtle">
+                        <p className="text-sm font-semibold text-ink truncate">{user?.name || 'Collector'}</p>
+                        <p className="font-mono text-[11px] text-ink-muted truncate">{user?.email || user?.phone}</p>
+                      </div>
+                      {user?.role === 'admin' && (
+                        <Link
+                          to="/admin"
+                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-vermilion font-medium hover:bg-surface"
+                        >
+                          <LuShield className="w-4 h-4" aria-hidden="true" />
+                          <span>Admin Ops Suite</span>
+                        </Link>
+                      )}
+                      <Link
+                        to="/account"
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink hover:bg-surface"
                       >
-                        <FiLogOut className="w-4 h-4" /> Sign Out
+                        <LuUser className="w-4 h-4" aria-hidden="true" />
+                        <span>Account Profile</span>
+                      </Link>
+                      <Link
+                        to="/my-orders"
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink hover:bg-surface"
+                      >
+                        <LuPackage className="w-4 h-4" aria-hidden="true" />
+                        <span>My Orders</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-status-danger hover:bg-surface border-t border-subtle cursor-pointer"
+                      >
+                        <LuLogOut className="w-4 h-4" aria-hidden="true" />
+                        <span>Sign Out</span>
                       </button>
                     </div>
-                  </div>
                   )}
                 </>
               ) : (
                 <Link
                   to="/login"
-                  className="inline-flex items-center min-h-[44px] px-4 py-2 rounded-full text-[13px] font-semibold bg-[#7C3AED] text-white hover:bg-[#6D28D9] transition-colors"
+                  aria-label="Sign in"
+                  className="min-w-[44px] min-h-[44px] px-3 inline-flex items-center justify-center gap-1.5 border border-subtle hover:border-grid rounded-control text-ink hover:bg-surface"
                 >
-                  Sign In
+                  <LuUser className="w-4 h-4" aria-hidden="true" />
+                  <span className="hidden md:inline text-xs font-mono uppercase tracking-wider">Login</span>
                 </Link>
               )}
             </div>
 
-            {/* Theme */}
+            {/* Cart Drawer Trigger */}
             <button
-              onClick={toggleTheme}
-              aria-label={dk ? 'Switch to light' : 'Switch to dark'}
-              className={`nav-icon-btn ${dk ? 'nav-icon-btn--dark' : 'nav-icon-btn--light'}`}
+              type="button"
+              data-cart-target="true"
+              onClick={() => setCartOpen(true)}
+              aria-label={`Open shopping bag, ${itemCount} items`}
+              className="relative min-w-[44px] min-h-[44px] px-3 inline-flex items-center justify-center gap-2 bg-ink text-canvas hover:bg-vermilion rounded-control transition-colors cursor-pointer"
             >
-              {dk ? <FiSun className="w-[17px] h-[17px]" /> : <FiMoon className="w-[17px] h-[17px]" />}
-            </button>
-          </div>
-
-          {/* ── Mobile right ── */}
-          <div className="md:hidden flex items-center gap-1">
-            <Link
-              to="/cart"
-              aria-label={`Cart${itemCount > 0 ? `, ${itemCount} items` : ''}`}
-              className={`relative min-w-[44px] min-h-[44px] flex items-center justify-center p-2.5 rounded-full transition-colors ${dk ? 'text-[#C4C0D2] hover:text-white' : 'text-[#374151]'}`}
-            >
-              <FiShoppingCart className="w-5 h-5" />
-              {itemCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#8B5CF6] text-white text-[10px] font-bold flex items-center justify-center">
-                  {itemCount > 9 ? '9+' : itemCount}
-                </span>
-              )}
-            </Link>
-            <button
-              onClick={() => setMobileOpen(v => !v)}
-              aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={mobileOpen}
-              className={`p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full transition-colors ${
-                dk ? 'text-[#B0ACBE] hover:bg-white/[0.08]' : 'text-[#424245] hover:bg-black/[0.06]'
-              }`}
-            >
-              <span className="relative w-5 h-4 flex flex-col justify-between">
-                <span className={`block h-0.5 rounded-full transition-all duration-300 ${dk ? 'bg-white' : 'bg-[#0B0B10]'} ${mobileOpen ? 'rotate-45 translate-y-[7px]' : ''}`} />
-                <span className={`block h-0.5 rounded-full transition-all duration-300 ${dk ? 'bg-white' : 'bg-[#0B0B10]'} ${mobileOpen ? 'opacity-0 scale-x-0' : ''}`} />
-                <span className={`block h-0.5 rounded-full transition-all duration-300 ${dk ? 'bg-white' : 'bg-[#0B0B10]'} ${mobileOpen ? '-rotate-45 -translate-y-[9px]' : ''}`} />
-              </span>
+              <LuShoppingBag className="w-4 h-4" aria-hidden="true" />
+              <span className="font-mono text-xs font-semibold tabular-nums">{itemCount}</span>
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* ── Mobile menu (mounted only when open — prevents aria-hidden-focus) ── */}
-      {mobileOpen && (
-      <div
-        className={`md:hidden overflow-y-auto max-h-[85vh] ${
-          dk ? 'bg-[#0B0B10] border-t border-white/[0.06]' : 'bg-white border-t border-black/[0.06]'
-        }`}
-      >
-        <div className="px-5 py-5 space-y-0.5">
-          {/* Mobile search */}
-          <div className="relative mb-5">
-            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 opacity-50 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={e => { setSearchQuery(e.target.value); fetchSuggestions(e.target.value); }}
-              onKeyDown={e => { if (e.key === 'Enter') submitSearch(); }}
-              placeholder="Search products…"
-              aria-label="Search"
-              className={`w-full pl-10 pr-4 py-3 min-h-[48px] rounded-xl text-[14px] outline-none border transition-colors ${
-                dk
-                  ? 'bg-white/[0.06] border-white/[0.1] text-white placeholder:text-white/55'
-                  : 'bg-black/[0.04] border-black/[0.08] text-[#0B0B10] placeholder:text-gray-600'
-              }`}
-            />
-          </div>
+      {/* Mobile Navigation Drawer — unmounted when closed */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileMenuOpen(false);
+          }}
+        >
+          <div className="w-[86%] max-w-sm h-full bg-canvas border-r border-grid flex flex-col">
+            <div className="px-4 h-16 border-b border-grid flex items-center justify-between">
+              <span className="font-display font-bold text-lg tracking-tight">VYBE ARCHIVE</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-ink hover:bg-surface"
+              >
+                <LuX className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
 
-          <MobileItem to="/" dk={dk} onClick={() => setMobileOpen(false)}>Home</MobileItem>
-          <MobileItem to="/products" dk={dk} onClick={() => setMobileOpen(false)}>All Posters</MobileItem>
-
-          {/* Mobile shop accordion */}
-          <div>
-            <button
-              onClick={() => setShopOpen(v => !v)}
-              className={`w-full flex items-center justify-between py-3 min-h-[48px] text-[15px] font-medium transition-colors ${
-                dk ? 'text-[#B0ACBE] hover:text-white' : 'text-[#424245] hover:text-[#0B0B10]'
-              }`}
-            >
-              Browse Categories
-              <FiChevronDown className={`w-4 h-4 transition-transform duration-200 ${shopOpen ? 'rotate-180' : ''}`} />
-            </button>
-            <div className={`overflow-hidden transition-all duration-250 ${shopOpen ? 'max-h-[750px]' : 'max-h-0'}`}>
-              {/* Special collections */}
-              <div className="pt-2 pb-3 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B5CF6] px-1">
-                  Special Collections
-                </p>
-                {FEATURED_COLLECTIONS.map(item => (
+            <div className="flex-1 overflow-y-auto p-4 space-y-6">
+              <div className="flex flex-col divide-y divide-subtle border border-subtle">
+                {[
+                  { label: 'All Posters', to: '/products' },
+                  { label: 'Custom Studio', to: '/customize' },
+                  { label: 'Solar Wobbler', to: '/solar-wobbler' },
+                  { label: 'Home Decor', to: '/home-decor' },
+                  { label: 'Track Orders', to: '/my-orders' },
+                  ...(user?.role === 'admin' ? [{ label: 'Admin Ops Suite', to: '/admin' }] : []),
+                ].map((item) => (
                   <Link
-                    key={item.label}
-                    to={item.link}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 p-2 rounded-xl border transition-all ${
-                      dk ? 'bg-white/[0.04] border-white/10 text-white' : 'bg-black/[0.02] border-black/10 text-gray-900'
-                    }`}
+                    key={item.to}
+                    to={item.to}
+                    className="min-h-[48px] px-4 flex items-center justify-between font-display font-semibold text-base text-ink hover:bg-surface"
                   >
-                    <img src={item.img} alt={item.label} loading="lazy" decoding="async" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-[13px]">{item.label}</span>
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-purple-500/20 text-[#8B5CF6]">
-                          {item.badge}
-                        </span>
-                      </div>
-                      <p className={`text-[11px] truncate mt-0.5 ${dk ? 'text-white/60' : 'text-gray-500'}`}>{item.desc}</p>
-                    </div>
+                    <span>{item.label}</span>
+                    <LuArrowUpRight className="w-4 h-4 text-ink-muted" aria-hidden="true" />
                   </Link>
                 ))}
               </div>
 
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B5CF6] px-1 pt-1 pb-1">
-                Posters by Category
-              </p>
-              <div className="pb-2 grid grid-cols-2 gap-1">
-                {CATEGORY_GROUPS.flatMap(g => g.items).map(cat => (
-                  <button
-                    key={cat.value}
-                    onClick={() => { navigate(`/products?category=${cat.value}`); setMobileOpen(false); }}
-                    className={`flex items-center gap-2 py-2.5 px-2 min-h-[44px] rounded-lg text-[13px] font-medium text-left transition-colors ${
-                      dk ? 'text-[#B0ACBE] hover:text-white hover:bg-white/[0.06]' : 'text-[#424245] hover:text-[#0B0B10] hover:bg-black/[0.04]'
-                    }`}
-                  >
-                    <span className="w-6 h-6 rounded overflow-hidden flex-shrink-0">
-                      <img src={cat.img} alt="" className="w-full h-full object-cover" loading="lazy" />
-                    </span>
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
+              {MEGA_MENU_GROUPS.map((grp) => (
+                <div key={grp.group}>
+                  <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-2">
+                    {grp.group}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {grp.items.map((item) => (
+                      <Link
+                        key={item.value}
+                        to={`/products?category=${item.value}`}
+                        className="px-3 py-2 text-xs font-mono border border-subtle bg-surface text-ink hover:border-grid"
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-
-          <MobileItem to="/home-decor" dk={dk} onClick={() => setMobileOpen(false)}>Home Decor</MobileItem>
-          <MobileItem to="/solar-wobbler" dk={dk} onClick={() => setMobileOpen(false)}>Solar Wobbler</MobileItem>
-          <MobileItem to="/customize" dk={dk} onClick={() => setMobileOpen(false)}>Customize</MobileItem>
-
-          {/* Auth */}
-          <div className={`pt-4 mt-3 border-t space-y-0.5 ${dk ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
-            {isAuthenticated ? (
-              <>
-                <p className={`px-1 pb-2 text-[12px] ${dk ? 'text-[#6B6B7A]' : 'text-[#86868B]'}`}>
-                  Signed in as <span className={`font-semibold ${dk ? 'text-white' : 'text-[#0B0B10]'}`}>{user?.name}</span>
-                </p>
-                <MobileItem to="/account" dk={dk} onClick={() => setMobileOpen(false)}>My Account</MobileItem>
-                <MobileItem to="/my-orders" dk={dk} onClick={() => setMobileOpen(false)}>My Orders</MobileItem>
-                {user?.role === 'admin' && (
-                  <MobileItem to="/admin" dk={dk} onClick={() => setMobileOpen(false)}>Admin Panel</MobileItem>
-                )}
-                <button
-                  onClick={() => { handleLogout(); setMobileOpen(false); }}
-                  className={`w-full text-left py-3 min-h-[48px] text-[15px] transition-colors ${dk ? 'text-red-400' : 'text-red-600'}`}
-                >
-                  Sign Out
-                </button>
-              </>
-            ) : (
-              <Link to="/login" onClick={() => setMobileOpen(false)}
-                className="block w-full text-center py-3.5 rounded-xl bg-[#7C3AED] text-white font-semibold text-[15px] hover:bg-[#6D28D9] transition-colors"
-              >
-                Sign In
-              </Link>
-            )}
-          </div>
-
-          {/* Theme toggle */}
-          <div className={`pt-3 mt-2 border-t ${dk ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
-            <button
-              onClick={toggleTheme}
-              className={`flex items-center gap-2.5 py-3 min-h-[48px] text-[14px] transition-colors ${dk ? 'text-[#C4C0D2] hover:text-white' : 'text-[#374151] hover:text-[#0B0B10]'}`}
-            >
-              {dk ? <FiSun className="w-4 h-4" /> : <FiMoon className="w-4 h-4" />}
-              {dk ? 'Light Mode' : 'Dark Mode'}
-            </button>
-          </div>
         </div>
-      </div>
       )}
-    </header>
-  );
-}
 
-// ─── Sub-components ────────────────────────────────────────────────────────────
+      {/* Command Search Modal */}
+      <Modal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        title="Search Archive"
+        subtitle="Instant Catalog Lookup · 33 Categories"
+        maxWidth="max-w-xl"
+      >
+        <form onSubmit={handleSearchSubmit} className="flex gap-2 mb-4">
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search Anime, Messi, F1, Cat Posters, Hyper Beast..."
+            aria-label="Search posters"
+            className="flex-1 min-h-[44px] px-3.5 bg-canvas border border-grid text-ink placeholder:text-ink-muted text-sm rounded-control"
+          />
+          <button
+            type="submit"
+            className="min-h-[44px] px-5 bg-vermilion text-white font-mono text-xs uppercase tracking-wider font-semibold rounded-control cursor-pointer hover:bg-vermilion-hover"
+          >
+            Search
+          </button>
+        </form>
 
-function NavItem({ to, dk, children }) {
-  return (
-    <Link to={to} className={`apple-nav-link ${dk ? 'apple-nav-link--dark' : 'apple-nav-link--light'}`}>
-      {children}
-    </Link>
-  );
-}
+        {searching && (
+          <p className="font-mono text-xs uppercase tracking-wider text-ink-muted py-4">
+            Searching archive...
+          </p>
+        )}
 
-function DropdownItem({ to, onClick, dk, icon, children }) {
-  return (
-    <Link to={to} onClick={onClick}
-      className={`flex items-center gap-3 px-4 py-2.5 text-[13px] transition-colors ${
-        dk ? 'text-[#B0ACBE] hover:text-white hover:bg-white/[0.05]' : 'text-[#424245] hover:text-[#0B0B10] hover:bg-black/[0.04]'
-      }`}
-    >
-      <span className="w-4 h-4 flex-shrink-0">{icon}</span>
-      {children}
-    </Link>
-  );
-}
+        {!searching && searchResults.length > 0 && (
+          <div className="divide-y divide-subtle border border-subtle">
+            {searchResults.map((p) => (
+              <Link
+                key={p._id}
+                to={`/products/${p._id}`}
+                onClick={() => setSearchOpen(false)}
+                className="flex items-center gap-3 p-2.5 hover:bg-surface transition-colors"
+              >
+                <img
+                  src={optimizeCloudinaryUrl(
+                    p.images?.[0]?.urls?.thumbnail || p.images?.[0]?.url || '',
+                    'thumbnail'
+                  )}
+                  alt={p.name}
+                  className="w-11 h-14 object-cover border border-subtle bg-muted-bg shrink-0"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="font-display text-sm font-semibold text-ink truncate">{p.name}</p>
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                    {p.category}
+                  </p>
+                </div>
+                <span className="font-mono text-sm font-semibold tabular-nums text-ink">
+                  ৳{Number(p.basePrice || 0).toLocaleString('en-BD')}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
 
-function MobileItem({ to, onClick, dk, children }) {
-  return (
-    <Link to={to} onClick={onClick}
-      className={`block py-3 min-h-[48px] text-[15px] font-medium transition-colors ${
-        dk ? 'text-[#B0ACBE] hover:text-white' : 'text-[#424245] hover:text-[#0B0B10]'
-      }`}
-    >
-      {children}
-    </Link>
+        {!searching && searchQuery.trim() && searchResults.length === 0 && (
+          <p className="text-sm text-ink-muted py-4">
+            No matches for &ldquo;{searchQuery}&rdquo;. Press Enter to search full catalog.
+          </p>
+        )}
+
+        {!searchQuery.trim() && (
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-2">
+              Quick Collections
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {['anime', 'football', 'f1', 'cat-posters', 'hyper-beast', 'cars', 'movies'].map((cat) => (
+                <Link
+                  key={cat}
+                  to={`/products?category=${cat}`}
+                  onClick={() => setSearchOpen(false)}
+                  className="px-3 py-1.5 border border-subtle bg-surface text-xs font-mono uppercase tracking-wider hover:border-grid"
+                >
+                  {cat.replace('-', ' ')}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+    </>
   );
 }

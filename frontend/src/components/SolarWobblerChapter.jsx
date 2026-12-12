@@ -1,142 +1,204 @@
+import { useState, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
-import { m } from 'framer-motion';
-import { FiSun, FiZap, FiArrowRight, FiCheck } from 'react-icons/fi';
-import solarMonkeyImg from './images/SOLAR_WOBBLER_MONKEY.webp';
-import solarBearImg from './images/SOLAR_WOBBLER_BEAR.webp';
+import { LuSun, LuArrowRight, LuBatteryCharging, LuBox, LuImage } from 'react-icons/lu';
+import { RevealText } from '../motion';
+import RegistrationCrosshair from './ui/RegistrationCrosshair';
+import solarWobblerMonkeyImg from './images/SOLAR_WOBBLER_MONKEY.webp';
+import solarWobblerBearImg from './images/SOLAR_WOBBLER_BEAR.webp';
 
-export default function SolarWobblerChapter({ darkMode = true }) {
-  const highlights = [
-    '100% Light Powered · Zero Batteries',
-    'Continuous Silent Pendulum Sway',
-    'Works Under Desk Lamp or Window Sunlight',
-    'Calming Kinetic Desk Presence',
-  ];
+const SolarWobbler3D = lazy(() => import('./SolarWobbler3D'));
+
+const EDITIONS = [
+  { id: 'monkey', label: 'Monkey Edition', code: 'SW-01', img: solarWobblerMonkeyImg },
+  { id: 'bear', label: 'Sunny Bear Edition', code: 'SW-02', img: solarWobblerBearImg },
+];
+
+export default function SolarWobblerChapter() {
+  const [editionIdx, setEditionIdx] = useState(0);
+  const [lightIntensity, setLightIntensity] = useState(75);
+  const [viewMode, setViewMode] = useState('3d'); // '3d' | 'photo'
+
+  const edition = EDITIONS[editionIdx];
+  const wobbleDuration = (6.2 - (lightIntensity / 100) * 4.2).toFixed(2) + 's';
 
   return (
-    <section
-      className={`py-16 sm:py-24 transition-colors duration-500 overflow-hidden ${darkMode ? 'bg-[#0f0e13] text-[#F0EDE8]' : 'bg-[#FFFBF5] text-[#0B0B10]'
-        }`}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+    <section className="bg-canvas border-b border-grid">
+      <div className="max-w-rail mx-auto border-x border-subtle grid grid-cols-1 lg:grid-cols-12">
+        {/* Left: Editorial Copy & Ambient Light Simulator */}
+        <div className="lg:col-span-6 p-6 sm:p-10 lg:p-14 flex flex-col justify-center gap-6 border-b lg:border-b-0 lg:border-r border-subtle">
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-vermilion font-semibold">
+            <LuSun className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>CHAPTER 04 · KINETIC LIVING OBJECT</span>
+          </div>
 
-          {/* Left Column: Story Copy */}
-          <div className="lg:col-span-6">
-            <m.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ duration: 0.5 }}
+          <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.02] text-ink">
+            <RevealText>Solar Wobbler.</RevealText>{' '}
+            <span className="block text-ink-secondary">Powered Only By Light.</span>
+          </h2>
+
+          <p className="text-base text-ink-secondary leading-relaxed max-w-lg">
+            Engineered with an integrated photovoltaic cell that converts ambient window sunlight or
+            desk lamp illumination into continuous pendulum motion. Zero batteries, zero USB cords.
+          </p>
+
+          {/* Architectural SVG Photovoltaic Principle Diagram */}
+          <div className="p-3.5 border border-subtle bg-surface/60 flex items-center gap-4">
+            <svg
+              viewBox="0 0 120 44"
+              className="w-28 h-10 shrink-0 text-ink"
+              fill="none"
+              aria-hidden="true"
             >
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase mb-4 bg-amber-500/15 border border-amber-500/25 ${
-                darkMode ? 'text-amber-300' : 'text-amber-800'
-              }`}>
-                <FiSun className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Chapter 03 · Living Art</span>
+              <circle cx="18" cy="14" r="6" stroke="#E10600" strokeWidth="1.5" />
+              <path d="M27 17 L48 27" stroke="#E10600" strokeWidth="1.2" strokeDasharray="2 2" />
+              <rect x="50" y="24" width="24" height="12" stroke="currentColor" strokeWidth="1.4" />
+              <line x1="56" y1="24" x2="56" y2="36" stroke="currentColor" strokeWidth="1" />
+              <line x1="62" y1="24" x2="62" y2="36" stroke="currentColor" strokeWidth="1" />
+              <line x1="68" y1="24" x2="68" y2="36" stroke="currentColor" strokeWidth="1" />
+              <path d="M78 30 H96" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M98 20 C104 16, 108 16, 112 20" stroke="#E10600" strokeWidth="1.4" />
+              <circle cx="105" cy="30" r="6" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+            <div className="font-mono text-[11px] text-ink-secondary leading-snug">
+              <span className="text-ink font-semibold block">PHOTOVOLTAIC → MAGNETIC COIL</span>
+              <span>Drag the 3D model or adjust lux to test real-time sway.</span>
+            </div>
+          </div>
+
+          {/* Interactive Light-Intensity Simulator */}
+          <div className="p-4 border border-subtle bg-surface space-y-3">
+            <div className="flex items-center justify-between font-mono text-xs">
+              <label htmlFor="wobbler-light-slider" className="uppercase tracking-wider text-ink">
+                Ambient Light Simulator
+              </label>
+              <span className="tabular-nums text-vermilion font-semibold">
+                {lightIntensity}% LUX · {wobbleDuration} CYCLE
               </span>
-
-              <h2
-                className={`text-3xl sm:text-4xl lg:text-5xl font-bold font-heading mb-4 tracking-tight leading-tight ${darkMode ? 'text-white' : 'text-gray-950'
-                  }`}
-              >
-                Meet Solar Wobbler.{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500">
-                  Powered by Light.
-                </span>
-              </h2>
-
-              <p
-                className={`text-base sm:text-lg mb-6 leading-relaxed ${darkMode ? 'text-white/80' : 'text-gray-700'
-                  }`}
-              >
-                Zero charging. Zero batteries. Placed on your desk, bookshelf, or window sill, this kinetic companion converts photons into mesmerizing perpetual motion. Pure desk zen.
-              </p>
-
-              {/* Highlights */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
-                {highlights.map((h, i) => (
-                  <div key={i} className="flex items-center gap-2.5 text-xs sm:text-sm font-medium">
-                    <span className={`w-5 h-5 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0 ${darkMode ? 'text-amber-300' : 'text-amber-800'}`}>
-                      <FiCheck className="w-3 h-3" />
-                    </span>
-                    <span className={darkMode ? 'text-amber-100' : 'text-gray-800'}>{h}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* CTAs */}
-              <div className="flex flex-wrap items-center gap-4">
-                <Link
-                  to="/solar-wobbler"
-                  className="inline-flex items-center gap-2 px-8 py-4 rounded-full font-bold text-sm sm:text-base bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-gray-950 shadow-lg shadow-amber-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  <span>Explore Solar Wobbler</span>
-                  <FiArrowRight className="w-4 h-4" />
-                </Link>
-
-                <Link
-                  to="/solar-wobbler#products"
-                  className={`inline-flex items-center gap-2 px-6 py-4 rounded-full font-semibold text-sm sm:text-base border backdrop-blur-md transition-all cursor-pointer ${darkMode
-                      ? 'text-amber-200 bg-amber-500/10 border-amber-400/30 hover:bg-amber-500/20'
-                      : 'text-gray-900 bg-white border-amber-300 hover:bg-amber-50 shadow-sm'
-                    }`}
-                >
-                  <FiZap className="w-4 h-4 text-amber-500" />
-                  <span>Order Direct</span>
-                </Link>
-              </div>
-            </m.div>
+            </div>
+            <input
+              id="wobbler-light-slider"
+              type="range"
+              min="20"
+              max="100"
+              value={lightIntensity}
+              onChange={(e) => setLightIntensity(Number(e.target.value))}
+              className="w-full accent-[#E10600] cursor-pointer"
+            />
+            <div className="flex justify-between font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+              <span>Indoor Shade</span>
+              <span>Desk Lamp</span>
+              <span>Window Sunlight</span>
+            </div>
           </div>
 
-          {/* Right Column: Dual Model Kinetic Cards */}
-          <div className="lg:col-span-6">
-            <m.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ duration: 0.5 }}
-              className="relative flex items-center justify-center gap-4 sm:gap-6"
+          {/* Dual Edition Toggle */}
+          <div className="flex flex-wrap gap-2">
+            {EDITIONS.map((ed, idx) => (
+              <button
+                key={ed.id}
+                type="button"
+                onClick={() => setEditionIdx(idx)}
+                className={`min-h-[44px] px-4 py-2 border font-mono text-xs uppercase tracking-wider cursor-pointer transition-colors ${
+                  editionIdx === idx
+                    ? 'bg-ink text-canvas border-ink'
+                    : 'bg-surface text-ink border-subtle hover:border-grid'
+                }`}
+              >
+                {ed.code} · {ed.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Link
+              to="/solar-wobbler"
+              className="min-h-[48px] px-7 py-3.5 bg-vermilion text-white hover:bg-vermilion-hover font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-2.5 rounded-control transition-colors"
             >
-              {/* Ambient Glow */}
-              <div className="absolute -inset-6 rounded-full bg-amber-500/20 blur-3xl pointer-events-none" />
+              <span>Inspect Solar Wobbler</span>
+              <LuArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            <span className="font-mono text-xs text-ink-muted inline-flex items-center gap-1.5">
+              <LuBatteryCharging className="w-4 h-4 text-status-success" aria-hidden="true" />
+              Zero Charging Needed
+            </span>
+          </div>
+        </div>
 
-              {/* Card 1: Monkey Edition */}
-              <div className="relative w-40 sm:w-52 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-amber-400/30 bg-black/40 backdrop-blur-md shadow-2xl p-2 flex flex-col">
-                <div className="w-full flex-1 rounded-xl overflow-hidden bg-stone-900 vybe-wobble-sway">
-                  <img
-                    src={solarMonkeyImg}
-                    alt="Monkey Edition"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="pt-2 text-center">
-                  <p className="text-xs font-bold text-white">Monkey Edition</p>
-                  <span className="text-[10px] text-amber-300 font-semibold">Peace Sign · Banana</span>
-                </div>
-              </div>
+        {/* Right: Interactive 3D Model / Studio Photo Stage */}
+        <div className="lg:col-span-6 p-6 sm:p-10 lg:p-12 bg-surface relative flex flex-col justify-between gap-4 overflow-hidden">
+          <RegistrationCrosshair position="top-right" accent />
 
-              {/* Card 2: Bear Edition */}
-              <div className="relative w-40 sm:w-52 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-amber-400/30 bg-black/40 backdrop-blur-md shadow-2xl p-2 flex flex-col -mt-6 sm:-mt-8">
-                <div className="w-full flex-1 rounded-xl overflow-hidden bg-stone-900 vybe-wobble-sway" style={{ animationDelay: '0.4s' }}>
-                  <img
-                    src={solarBearImg}
-                    alt="Sunny Bear Edition"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="pt-2 text-center">
-                  <p className="text-xs font-bold text-white">Sunny Bear</p>
-                  <span className="text-[10px] text-amber-300 font-semibold">Spectacles · Sunflower</span>
-                </div>
-              </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+            style={{
+              opacity: lightIntensity / 120,
+              background: `linear-gradient(${120 + (lightIntensity - 50) * 0.4}deg, rgba(225,6,0,0.08) 0%, rgba(255,215,140,0.18) 45%, transparent 75%)`,
+            }}
+          />
 
-            </m.div>
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+              {edition.code} · {edition.label}
+            </span>
+            <div className="inline-flex border border-grid bg-canvas">
+              <button
+                type="button"
+                onClick={() => setViewMode('3d')}
+                className={`min-h-[36px] px-3 font-mono text-[11px] uppercase inline-flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === '3d' ? 'bg-ink text-canvas font-semibold' : 'text-ink-secondary hover:text-ink'
+                }`}
+              >
+                <LuBox className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>3D Model</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('photo')}
+                className={`min-h-[36px] px-3 font-mono text-[11px] uppercase inline-flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === 'photo' ? 'bg-ink text-canvas font-semibold' : 'text-ink-secondary hover:text-ink'
+                }`}
+              >
+                <LuImage className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Photo</span>
+              </button>
+            </div>
           </div>
 
+          <div className="relative z-10 w-full max-w-[400px] mx-auto aspect-[4/5] bg-canvas border border-grid p-3 shadow-frame flex flex-col">
+            <div className="relative flex-1 w-full overflow-hidden border border-subtle bg-muted-bg">
+              {viewMode === '3d' ? (
+                <Suspense
+                  fallback={
+                    <img
+                      src={edition.img}
+                      alt={`${edition.label} Solar Wobbler — VYBE Bangladesh`}
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                  }
+                >
+                  <SolarWobbler3D
+                    edition={edition.id}
+                    lightIntensity={lightIntensity}
+                    fallbackImage={edition.img}
+                    fallbackAlt={`${edition.label} Solar Wobbler — VYBE Bangladesh`}
+                  />
+                </Suspense>
+              ) : (
+                <img
+                  src={edition.img}
+                  alt={`${edition.label} Solar Wobbler Kinetic Art — VYBE Bangladesh`}
+                  loading="lazy"
+                  className="absolute inset-0 w-full h-full object-cover vybe-wobble-sway"
+                  style={{ '--wobble-speed': wobbleDuration }}
+                />
+              )}
+            </div>
+            <div className="pt-2.5 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-ink shrink-0">
+              <span>{edition.label}</span>
+              <span className="text-vermilion tabular-nums">ACTIVE · {edition.code}</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -1,74 +1,35 @@
 import { useState, useEffect } from 'react';
-import { FiArrowUp } from 'react-icons/fi';
+import { LuArrowUp } from 'react-icons/lu';
 
 export default function BackToTop() {
-  const [isVisible, setIsVisible] = useState(false);
-  const [darkMode, setDarkMode] = useState(true);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    setDarkMode(savedTheme === 'dark');
-
-    const handleThemeChange = () => {
-      const currentTheme = localStorage.getItem('theme');
-      setDarkMode(currentTheme === 'dark');
+    let rafId = null;
+    const check = () => {
+      rafId = null;
+      setVisible(window.scrollY > 420);
     };
-
-    window.addEventListener('storage', handleThemeChange);
-    window.addEventListener('themeChange', handleThemeChange);
-
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(check);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('storage', handleThemeChange);
-      window.removeEventListener('themeChange', handleThemeChange);
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
     };
   }, []);
 
-  useEffect(() => {
-    let ticking = false;
-    const toggleVisibility = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          const shouldShow = window.scrollY > 300;
-          setIsVisible((prev) => (prev !== shouldShow ? shouldShow : prev));
-          ticking = false;
-        });
-        ticking = true;
-      }
-    };
-
-    window.addEventListener('scroll', toggleVisibility, { passive: true });
-    return () => window.removeEventListener('scroll', toggleVisibility);
-  }, []);
-
-  const scrollToTop = () => {
-    if (window.lenis) {
-      window.lenis.scrollTo(0, { duration: 1.2 });
-    } else {
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth',
-      });
-    }
-  };
-
-  if (!isVisible) return null;
+  if (!visible) return null;
 
   return (
     <button
-      onClick={scrollToTop}
-      className={`fixed right-4 md:bottom-8 md:right-8 bottom-[calc(6rem+env(safe-area-inset-bottom))] min-w-[44px] min-h-[44px] p-3 rounded-full shadow-2xl transition-all duration-200 hover:scale-110 active:scale-90 z-40 group flex items-center justify-center ${
-        darkMode
-          ? 'bg-gradient-to-r from-moon-mystical to-moon-gold hover:shadow-moon-gold/50'
-          : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:shadow-purple-500/50'
-      }`}
-      aria-label="Back to top"
+      type="button"
+      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      aria-label="Scroll back to top"
+      className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-30 min-w-[44px] min-h-[44px] bg-canvas text-ink border border-grid hover:bg-vermilion hover:text-white hover:border-vermilion shadow-gallery inline-flex items-center justify-center transition-colors cursor-pointer"
     >
-      <FiArrowUp className="w-5 h-5 text-white" />
-      <div
-        className={`absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 blur transition-opacity duration-300 -z-10 ${
-          darkMode ? 'bg-moon-gold' : 'bg-purple-400'
-        }`}
-      />
+      <LuArrowUp className="w-4 h-4" aria-hidden="true" />
     </button>
   );
 }

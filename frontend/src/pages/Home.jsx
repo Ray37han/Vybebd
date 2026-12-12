@@ -1,173 +1,76 @@
-import { useEffect, useState, lazy, Suspense } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { LazyMotion, domAnimation } from 'framer-motion';
+import { lazy, Suspense } from 'react';
+import SEOHead from '../components/SEOHead';
 import HeroCarousel from '../components/HeroCarousel';
 import CollectionGrid from '../components/CollectionGrid';
 import roomAnimeImg from '../components/images/room-anime.webp';
 
-// Below-the-fold homepage sections: lazy-loaded to slim initial mobile hydration
+// Below-the-fold homepage sections: lazy-loaded to slim initial hydration
 const FeaturedProducts = lazy(() => import('../components/FeaturedProducts'));
 const CustomPosterChapter = lazy(() => import('../components/CustomPosterChapter'));
 const SolarWobblerChapter = lazy(() => import('../components/SolarWobblerChapter'));
-const BundleSection = lazy(() => import('../components/BundleSection'));
 const TrustBadges = lazy(() => import('../components/TrustBadges'));
+const BundleSection = lazy(() => import('../components/BundleSection'));
 const InstagramFeed = lazy(() => import('../components/InstagramFeed'));
 
+const ORG_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'VYBE',
+  url: 'https://vybebd.store',
+  logo: 'https://vybebd.store/vybe-logo.svg',
+  description:
+    'Archival 300 GSM wall art posters, custom framed prints & Solar Wobbler kinetic decor in Bangladesh.',
+  sameAs: [
+    'https://www.facebook.com/profile.php?id=61580594942475',
+    'https://www.instagram.com/vybe.bd/',
+  ],
+  contactPoint: {
+    '@type': 'ContactPoint',
+    contactType: 'customer service',
+    availableLanguage: ['Bengali', 'English'],
+  },
+};
+
+const WEBSITE_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'VYBE',
+  url: 'https://vybebd.store',
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: {
+      '@type': 'EntryPoint',
+      urlTemplate: 'https://vybebd.store/products?search={search_term_string}',
+    },
+    'query-input': 'required name=search_term_string',
+  },
+};
+
 export default function Home() {
-  const [darkMode, setDarkMode] = useState(() => {
-    // Check system preference on initial load if no saved theme
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme) {
-      return savedTheme === 'dark';
-    }
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
-
-  useEffect(() => {
-    // Scroll to top on page load
-    window.scrollTo(0, 0);
-  }, []);
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    setDarkMode(savedTheme === 'dark');
-
-    const handleThemeChange = () => {
-      const currentTheme = localStorage.getItem('theme');
-      setDarkMode(currentTheme === 'dark');
-    };
-
-    window.addEventListener('storage', handleThemeChange);
-    window.addEventListener('themeChange', handleThemeChange);
-
-    return () => {
-      window.removeEventListener('storage', handleThemeChange);
-      window.removeEventListener('themeChange', handleThemeChange);
-    };
-  }, []);
-
   return (
     <>
-      <Helmet>
-        <title>VYBE — Premium Posters, Wall Art & Home Decor Bangladesh | vybebd.store</title>
-        <meta 
-          name="description" 
-          content="Shop premium quality posters, wall art & home decor in Bangladesh. Music, movies, anime, sports, solar wobbler & aesthetic pieces. Fast delivery, secure checkout, best prices."
-        />
-        <meta 
-          name="keywords" 
-          content="posters bangladesh, wall art bd, home decor dhaka, solar wobbler, music posters, movie posters, anime posters, aesthetic posters, premium posters dhaka" 
-        />
-        <link rel="canonical" href="https://vybebd.store" />
-        <link rel="preload" as="image" href={roomAnimeImg} fetchpriority="high" />
-        
-        {/* Open Graph / Facebook */}
-        <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://vybebd.store" />
-        <meta property="og:title" content="VYBE — Premium Posters, Wall Art & Home Decor Bangladesh" />
-        <meta property="og:description" content="Turn your walls into vibes with premium quality posters & home decor. Fast delivery across Bangladesh." />
-        <meta property="og:image" content="https://vybebd.store/og-image.jpg" />
-        
-        {/* Twitter */}
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:url" content="https://vybebd.store" />
-        <meta name="twitter:title" content="VYBE — Premium Posters & Home Decor Bangladesh" />
-        <meta name="twitter:description" content="Turn your walls into vibes with premium quality posters & home decor. Fast delivery across Bangladesh." />
-        <meta name="twitter:image" content="https://vybebd.store/og-image.jpg" />
-        <meta name="twitter:image:alt" content="VYBE — Premium Posters & Home Decor Bangladesh" />
+      <SEOHead
+        title="VYBE — Archival Wall Art, Custom Posters & Kinetic Decor Bangladesh | vybebd.store"
+        description="Shop 300 GSM archival wall art posters, custom framed prints & Solar Wobbler kinetic decor in Bangladesh. Fast 64-district delivery via COD, bKash & Nagad."
+        keywords="posters bangladesh, wall art bd, home decor dhaka, solar wobbler, anime posters, football posters, f1 posters, cat posters, hyper beast, vybebd"
+        canonicalPath="/"
+        preloadImage={roomAnimeImg}
+        jsonLd={[ORG_SCHEMA, WEBSITE_SCHEMA]}
+      />
 
-        {/* Organization Schema — helps Google Knowledge Panel */}
-        <script type="application/ld+json">{JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'Organization',
-          name: 'VYBE',
-          url: 'https://vybebd.store',
-          logo: 'https://vybebd.store/vybe-logo.svg',
-          description: 'Premium poster, wall art & home decor store in Bangladesh. Anime, Marvel, Football, Cars, Music posters and Solar Wobbler kinetic art.',
-          sameAs: [
-            'https://www.facebook.com/profile.php?id=61580594942475',
-            'https://www.instagram.com/vybe.bd/',
-          ],
-          contactPoint: {
-            '@type': 'ContactPoint',
-            contactType: 'customer service',
-            availableLanguage: ['Bengali', 'English'],
-          },
-        })}</script>
+      <div className="min-h-screen bg-canvas text-ink">
+        <HeroCarousel />
+        <CollectionGrid />
 
-        {/* WebSite Schema — enables Google Sitelinks Search Box */}
-        <script type="application/ld+json">{JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'WebSite',
-          name: 'VYBE',
-          url: 'https://vybebd.store',
-          potentialAction: {
-            '@type': 'SearchAction',
-            target: {
-              '@type': 'EntryPoint',
-              urlTemplate: 'https://vybebd.store/products?search={search_term_string}',
-            },
-            'query-input': 'required name=search_term_string',
-          },
-        })}</script>
-      </Helmet>
-
-      <LazyMotion features={domAnimation} strict>
-        <div className={`min-h-screen transition-colors duration-300 ${
-          darkMode 
-            ? 'bg-gradient-to-br from-moon-midnight via-moon-space to-moon-midnight' 
-            : 'bg-white'
-        }`}>
-          {/* Hero Section */}
-          <HeroCarousel darkMode={darkMode} />
-
-          {/* 1. Shop By Passion / Categories */}
-          <CollectionGrid darkMode={darkMode} />
-
-          {/* 2–8. Below-the-fold sections lazy-loaded */}
-          <Suspense fallback={<div className="min-h-[320px]" aria-hidden="true" />}>
-            <FeaturedProducts darkMode={darkMode} />
-
-            {/* 3. Custom Posters Chapter */}
-            <CustomPosterChapter darkMode={darkMode} />
-
-            {/* 4. Living Art — Solar Wobbler Chapter */}
-            <SolarWobblerChapter darkMode={darkMode} />
-
-            {/* 5. Home Decor Spotlight (Hidden for now) */}
-            {/* <HomeDecorSpotlight darkMode={darkMode} /> */}
-
-            {/* 6. Value Trust Badges */}
-            <TrustBadges darkMode={darkMode} />
-
-            {/* 7. Limited Offer Bundles */}
-            <BundleSection darkMode={darkMode} />
-
-            {/* 8. Instagram & Community Reviews */}
-            <InstagramFeed darkMode={darkMode} />
-          </Suspense>
-
-          {/* Privacy Policy Notice - Required for verification */}
-          <div className="max-w-7xl mx-auto px-4 py-8 text-center">
-            <p className="text-sm text-gray-700 dark:text-gray-300">
-              We value your privacy. Read our{' '}
-              <a 
-                href="/privacy-policy" 
-                className="inline-block py-2 px-1 text-purple-700 hover:text-purple-800 dark:text-purple-300 dark:hover:text-purple-200 underline font-medium"
-              >
-                Privacy Policy
-              </a>
-              {' '}and{' '}
-              <a 
-                href="/terms-of-service" 
-                className="inline-block py-2 px-1 text-purple-700 hover:text-purple-800 dark:text-purple-300 dark:hover:text-purple-200 underline font-medium"
-              >
-                Terms of Service
-              </a>
-            </p>
-          </div>
-        </div>
-      </LazyMotion>
+        <Suspense fallback={<div className="min-h-[320px] bg-canvas" aria-hidden="true" />}>
+          <FeaturedProducts />
+          <CustomPosterChapter />
+          <SolarWobblerChapter />
+          <BundleSection />
+          <TrustBadges />
+          <InstagramFeed />
+        </Suspense>
+      </div>
     </>
   );
 }

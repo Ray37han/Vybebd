@@ -1,509 +1,866 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  LuPlus,
+  LuPencil,
+  LuTrash2,
+  LuArrowUp,
+  LuArrowDown,
+  LuUpload,
+  LuX,
+  LuExternalLink,
+  LuSearch,
+  LuSparkles,
+  LuImage,
+} from 'react-icons/lu';
+import api, { productsAPI } from '../../api';
+import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
+import Select from '../../components/ui/Select';
+import Modal from '../../components/ui/Modal';
+import Badge from '../../components/ui/Badge';
+import { optimizeCloudinaryUrl } from '../../utils/optimizeImage';
+import heroSwissGalleryImg from '../../components/images/hero-swiss-gallery.webp';
+import solarWobblerMonkeyImg from '../../components/images/SOLAR_WOBBLER_MONKEY.webp';
 import toast from 'react-hot-toast';
-import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+const SLIDE_TYPES = [
+  { value: 'product', label: 'Product Showcase (Catalog Print)' },
+  { value: 'general', label: 'Generalized Flagship Hero (Website Theme)' },
+  { value: 'solar-wobbler', label: 'Solar Wobbler Kinetic Edition' },
+];
+
+const EMPTY_FORM = {
+  slideType: 'product',
+  productId: '',
+  title: '',
+  highlight: 'Gallery Edition.',
+  eyebrow: '',
+  subtitle: '',
+  customImage: { url: '', publicId: '' },
+  imageIndex: 0,
+  frameTitle: '',
+  frameSpec: '300 GSM Archival Pigment',
+  priceTag: '',
+  ctaText: 'Inspect Print',
+  ctaLink: '',
+  secondaryCtaText: 'Explore Catalog',
+  secondaryCtaLink: '/products',
+  order: 0,
+  isActive: true,
+};
+
+function resolveSlideRawImage(item, productOverride) {
+  const customUrl = item?.customImage?.url;
+  if (customUrl) return customUrl;
+  const prod = productOverride || item?.product;
+  const imgs = prod?.images || [];
+  const chosen = imgs[item?.imageIndex || 0] || imgs[0];
+  const prodUrl = chosen?.urls?.large || chosen?.urls?.medium || chosen?.url || '';
+  if (prodUrl) return prodUrl;
+  if (item?.slideType === 'solar-wobbler') return solarWobblerMonkeyImg;
+  if (item?.slideType === 'general') return heroSwissGalleryImg;
+  return '';
+}
 
 export default function HeroItemsManager() {
   const [heroItems, setHeroItems] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [darkMode, setDarkMode] = useState(true);
-  const [formData, setFormData] = useState({
-    productId: '',
-    title: '',
-    position: 'center',
-    order: 0,
-    gradient: 'from-purple-600/90 via-transparent to-transparent'
-  });
+  const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [reordering, setReordering] = useState(false);
+
+  const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [productSearch, setProductSearch] = useState('');
+  const [formData, setFormData] = useState(EMPTY_FORM);
 
-  const positions = [
-    { value: 'center', label: 'Center (Main)' },
-    { value: 'left', label: 'Left Side' },
-    { value: 'right', label: 'Right Side' },
-    { value: 'bottom', label: 'Bottom' }
-  ];
-
-  const gradients = [
-    { value: 'from-purple-600/90 via-transparent to-transparent', label: 'Purple', color: 'bg-purple-600' },
-    { value: 'from-yellow-600/90 via-transparent to-transparent', label: 'Yellow', color: 'bg-yellow-600' },
-    { value: 'from-blue-600/90 via-transparent to-transparent', label: 'Blue', color: 'bg-blue-600' },
-    { value: 'from-red-600/90 via-transparent to-transparent', label: 'Red', color: 'bg-red-600' },
-    { value: 'from-green-600/90 via-transparent to-transparent', label: 'Green', color: 'bg-green-600' }
-  ];
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    setDarkMode(savedTheme ? savedTheme === 'dark' : true);
-    fetchData();
-  }, []);
+  const fileInputRef = useRef(null);
 
   const fetchData = async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-
-      const token = localStorage.getItem('token');
-      let heroData = [];
-
-      // Fetch products (public)
-      const productsResponse = await axios.get(`${API_URL}/products`);
-      setProducts(productsResponse.data.data || productsResponse.data || []);
-
-      // If token exists try admin endpoint to get full data, otherwise fall back to public
-      if (token) {
-        try {
-          const config = { headers: { Authorization: `Bearer ${token}` } };
-          const heroResponse = await axios.get(`${API_URL}/hero-items/admin`, config);
-          heroData = heroResponse.data.data || [];
-        } catch (adminErr) {
-          // If admin fetch fails, try public endpoint
-          console.warn('Admin hero-items fetch failed, falling back to public:', adminErr?.response?.status);
-          const publicResp = await axios.get(`${API_URL}/hero-items`);
-          heroData = publicResp.data.data || [];
-        }
-      } else {
-        // No token, fetch public hero items
-        const publicResp = await axios.get(`${API_URL}/hero-items`);
-        heroData = publicResp.data.data || [];
-      }
-
-      setHeroItems(heroData);
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      toast.error('Failed to load data from server. Check your network or backend.');
+      const [prodRes, heroRes] = await Promise.all([
+        productsAPI.getAll({ limit: 500 }),
+        api.get('/hero-items/admin').catch(() => api.get('/hero-items')),
+      ]);
+      setProducts(prodRes.data || prodRes.products || []);
+      setHeroItems(heroRes.data?.data || []);
+    } catch {
+      toast.error('Failed to load hero items');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    
-    try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: `Bearer ${token}` } };
+  useEffect(() => {
+    fetchData();
+  }, []);
 
-      if (editingItem) {
-        await axios.put(
-          `${API_URL}/hero-items/${editingItem._id}`,
-          formData,
-          config
-        );
-        toast.success('Hero item updated successfully');
-      } else {
-        await axios.post(
-          `${API_URL}/hero-items`,
-          formData,
-          config
-        );
-        toast.success('Hero item created successfully');
-      }
+  const selectedProduct = useMemo(
+    () => products.find((p) => p._id === formData.productId) || null,
+    [products, formData.productId]
+  );
 
-      setShowModal(false);
-      resetForm();
-      fetchData();
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to save hero item');
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        p.name?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q)
+    );
+  }, [products, productSearch]);
+
+  const activeCount = useMemo(
+    () => heroItems.filter((item) => item.isActive).length,
+    [heroItems]
+  );
+
+  const openCreateModal = (presetType = 'product') => {
+    setEditingItem(null);
+    setProductSearch('');
+
+    if (presetType === 'general') {
+      setFormData({
+        ...EMPTY_FORM,
+        slideType: 'general',
+        order: 0,
+        eyebrow: '300 GSM ARCHIVAL MATTE · 64 DISTRICTS DELIVERY',
+        title: 'Museum-Grade Wall Art.',
+        highlight: 'Delivered Across Bangladesh.',
+        subtitle:
+          'Transform blank walls into curated architectural galleries. Framed & unframed Anime, Football, Formula 1, Cinema, and Custom Studio prints — Cash on Delivery & bKash nationwide.',
+        frameTitle: 'VYBE Archival Wall Gallery',
+        frameSpec: 'A5–A3 · Matte Black, White & Oak Frames',
+        priceTag: 'From ৳149 · Bundle Save',
+        ctaText: 'Shop All Posters',
+        ctaLink: '/products',
+        secondaryCtaText: 'Design Custom Poster',
+        secondaryCtaLink: '/customize',
+      });
+    } else if (presetType === 'solar-wobbler') {
+      setFormData({
+        ...EMPTY_FORM,
+        slideType: 'solar-wobbler',
+        order: heroItems.length,
+        eyebrow: '100% LIGHT-POWERED · ZERO BATTERIES',
+        title: 'Solar Wobbler.',
+        highlight: 'Kinetic Desk Calm.',
+        subtitle:
+          'Zero-battery solar desk companion powered effortlessly by window sunlight or study lamp light. Instant Bangladesh Cash on Delivery.',
+        frameTitle: 'Solar Kinetic Object',
+        frameSpec: 'Dual Edition: Monkey & Sunny Bear',
+        priceTag: 'Kinetic Series',
+        ctaText: 'Discover Wobbler',
+        ctaLink: '/solar-wobbler',
+        secondaryCtaText: 'Order Direct',
+        secondaryCtaLink: '/solar-wobbler#models',
+      });
+    } else {
+      setFormData({
+        ...EMPTY_FORM,
+        slideType: 'product',
+        order: heroItems.length,
+      });
     }
+    setModalOpen(true);
   };
 
   const handleEdit = (item) => {
     setEditingItem(item);
+    setProductSearch('');
     setFormData({
-      productId: item.product._id,
-      title: item.title,
-      position: item.position,
-      order: item.order,
-      gradient: item.gradient
+      slideType: item.slideType || 'product',
+      productId: item.product?._id || '',
+      title: item.title || '',
+      highlight: item.highlight ?? 'Gallery Edition.',
+      eyebrow: item.eyebrow || '',
+      subtitle: item.subtitle || '',
+      customImage: {
+        url: item.customImage?.url || '',
+        publicId: item.customImage?.publicId || '',
+      },
+      imageIndex: item.imageIndex ?? 0,
+      frameTitle: item.frameTitle || '',
+      frameSpec: item.frameSpec ?? '300 GSM Archival Pigment',
+      priceTag: item.priceTag || '',
+      ctaText: item.ctaText ?? 'Inspect Print',
+      ctaLink: item.ctaLink || '',
+      secondaryCtaText: item.secondaryCtaText ?? 'Explore Catalog',
+      secondaryCtaLink: item.secondaryCtaLink ?? '/products',
+      order: item.order ?? 0,
+      isActive: item.isActive !== undefined ? item.isActive : true,
     });
-    setShowModal(true);
+    setModalOpen(true);
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to remove this hero item?')) return;
+  const handleProductChange = (newProductId) => {
+    const p = products.find((x) => x._id === newProductId) || null;
+    setFormData((prev) => ({
+      ...prev,
+      productId: newProductId,
+      imageIndex: 0,
+      title: prev.title || p?.name || '',
+      frameTitle: prev.frameTitle || p?.name || '',
+      eyebrow:
+        prev.eyebrow ||
+        (p?.category ? `${p.category.toUpperCase().replace(/-/g, ' ')} · CURATED DROP` : ''),
+      priceTag:
+        prev.priceTag ||
+        (p?.basePrice ? `From ৳${p.basePrice}` : ''),
+      ctaLink: p?._id ? `/products/${p._id}` : prev.ctaLink,
+      secondaryCtaLink: p?.category ? `/products?category=${p.category}` : prev.secondaryCtaLink,
+    }));
+  };
 
+  const handleCustomImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
     try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: `Bearer ${token}` } };
-      
-      await axios.delete(`${API_URL}/hero-items/${id}`, config);
-      toast.success('Hero item deleted successfully');
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await api.post('/hero-items/upload-image', fd);
+      const uploaded = res.data?.data;
+      if (uploaded?.url) {
+        setFormData((prev) => ({
+          ...prev,
+          customImage: { url: uploaded.url, publicId: uploaded.publicId || '' },
+        }));
+        toast.success('Hero artwork uploaded');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Image upload failed');
+    } finally {
+      setUploadingImage(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const allowsFallback = formData.slideType === 'general' || formData.slideType === 'solar-wobbler';
+    if (!formData.productId && !formData.customImage?.url?.trim() && !allowsFallback) {
+      toast.error('Select a product or upload/paste a hero image URL');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        ...formData,
+        customImage: {
+          url: formData.customImage?.url?.trim() || '',
+          publicId: formData.customImage?.publicId || '',
+        },
+      };
+
+      if (editingItem) {
+        await api.put(`/hero-items/${editingItem._id}`, payload);
+        toast.success('Hero slide updated');
+      } else {
+        await api.post('/hero-items', payload);
+        toast.success('Hero slide added');
+      }
+      setModalOpen(false);
       fetchData();
-    } catch (error) {
-      toast.error('Failed to delete hero item');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save hero item');
+    } finally {
+      setSaving(false);
     }
   };
 
   const toggleActive = async (item) => {
     try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: `Bearer ${token}` } };
-      
-      await axios.put(
-        `${API_URL}/hero-items/${item._id}`,
-        { isActive: !item.isActive },
-        config
-      );
-      toast.success(`Hero item ${!item.isActive ? 'activated' : 'deactivated'}`);
+      await api.put(`/hero-items/${item._id}`, { isActive: !item.isActive });
+      toast.success(item.isActive ? 'Slide paused' : 'Slide activated');
       fetchData();
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update status');
+    } catch {
+      toast.error('Failed to toggle slide status');
     }
   };
 
-  const resetForm = () => {
-    setFormData({
-      productId: '',
-      title: '',
-      position: 'center',
-      order: 0,
-      gradient: 'from-purple-600/90 via-transparent to-transparent'
-    });
-    setEditingItem(null);
+  const moveSlide = async (index, direction) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= heroItems.length || reordering) return;
+
+    const next = [...heroItems];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIdx, 0, moved);
+
+    const payloadItems = next.map((item, idx) => ({ id: item._id, order: idx }));
+    setHeroItems(next.map((item, idx) => ({ ...item, order: idx })));
+    setReordering(true);
+
+    try {
+      const res = await api.put('/hero-items/reorder', { items: payloadItems });
+      if (res.data?.data) setHeroItems(res.data.data);
+      toast.success('Slide order updated');
+    } catch {
+      toast.error('Reorder failed');
+      fetchData();
+    } finally {
+      setReordering(false);
+    }
   };
 
-  const handleProductChange = (productId) => {
-    const product = products.find(p => p._id === productId);
-    setFormData({
-      ...formData,
-      productId,
-      title: product?.name || ''
-    });
+  const handleDelete = async (id) => {
+    if (!confirm('Remove this hero slide permanently?')) return;
+    try {
+      await api.delete(`/hero-items/${id}`);
+      toast.success('Hero slide removed');
+      fetchData();
+    } catch {
+      toast.error('Delete failed');
+    }
   };
+
+  // Live preview computed values for modal
+  const previewRawUrl = resolveSlideRawImage(formData, selectedProduct);
+  const previewImageUrl =
+    typeof previewRawUrl === 'string' && previewRawUrl.includes('cloudinary.com')
+      ? optimizeCloudinaryUrl(previewRawUrl, 'large')
+      : previewRawUrl;
+  const previewTitle = formData.title || selectedProduct?.name || 'Your Headline Here';
+  const previewHighlight = formData.highlight || 'Gallery Edition.';
+  const previewEyebrow =
+    formData.eyebrow ||
+    (selectedProduct?.category
+      ? `${selectedProduct.category.toUpperCase().replace(/-/g, ' ')} · CURATED DROP`
+      : '300 GSM ARCHIVAL PIGMENT MATTE');
+  const previewFrameTitle = formData.frameTitle || selectedProduct?.name || previewTitle;
+  const previewPriceTag =
+    formData.priceTag ||
+    (selectedProduct?.basePrice ? `From ৳${selectedProduct.basePrice}` : 'Studio Print');
 
   return (
-    <div className={`pt-24 pb-12 min-h-screen transition-colors duration-500 ${
-      darkMode
-        ? 'bg-gradient-to-b from-moon-night via-moon-midnight to-moon-night'
-        : 'bg-gradient-to-b from-blue-50 via-purple-50 to-pink-50'
-    }`}>
-      <div className="max-w-7xl mx-auto px-4">
-        <div className="flex justify-between items-center mb-8">
-          <motion.h1 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className={`text-4xl font-bold ${
-              darkMode
-                ? 'moon-gradient-text animate-glow'
-                : 'bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent'
-            }`}
-          >
-            Hero Items Manager
-          </motion.h1>
-          <motion.button 
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => {
-              resetForm();
-              setShowModal(true);
-            }} 
-            className={`px-6 py-3 rounded-xl font-bold transition-all duration-300 shadow-lg hover:shadow-xl ${
-              darkMode
-                ? 'bg-gradient-to-r from-moon-mystical to-moon-gold text-white hover:shadow-moon-gold/50'
-                : 'bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-purple-500/50'
-            }`}
-          >
-            Add Hero Item
-          </motion.button>
+    <div className="space-y-6">
+      {/* Command Header */}
+      <div className="border border-subtle bg-surface p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion font-semibold">
+              HOMEPAGE EXHIBITION DECK · UNLIMITED SLIDES
+            </p>
+            <Badge variant="success">{activeCount} Active</Badge>
+            <Badge variant="neutral">{heroItems.length} Total</Badge>
+          </div>
+          <p className="text-sm text-ink-secondary">
+            Homepage displays all active slides in exact order. Add any number of products or custom artwork slides, swap images, and reorder freely.
+          </p>
         </div>
 
-        <p className={`mb-8 ${darkMode ? 'text-moon-silver/60' : 'text-gray-600'}`}>
-          Manage the hero section items on the home page. Each position can have one active item.
-        </p>
-
-        {/* Hero Items Grid */}
-        {loading ? (
-          <div className="flex justify-center items-center h-64">
-            <motion.div 
-              animate={{ rotate: 360 }}
-              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-              className={`rounded-full h-12 w-12 border-4 ${
-                darkMode
-                  ? 'border-moon-gold/20 border-t-moon-gold'
-                  : 'border-purple-200 border-t-purple-600'
-              }`}
-            />
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {positions.map((pos) => {
-              const item = heroItems.find(h => h.position === pos.value && h.isActive);
-              const inactiveItems = heroItems.filter(h => h.position === pos.value && !h.isActive);
-              
-              return (
-                <motion.div
-                  key={pos.value}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`rounded-2xl border shadow-lg p-6 ${
-                    darkMode
-                      ? 'bg-moon-midnight/50 border-moon-gold/20'
-                      : 'bg-white border-purple-200'
-                  }`}
-                >
-                  <h3 className={`text-xl font-bold mb-4 ${
-                    darkMode ? 'text-moon-silver' : 'text-gray-900'
-                  }`}>
-                    {pos.label}
-                  </h3>
-
-                  {item ? (
-                    <div className="space-y-3">
-                      <div className="relative rounded-lg overflow-hidden h-32">
-                        <img
-                          src={item.product.images[0]?.url}
-                          alt={item.title}
-                          className="w-full h-full object-cover"
-                        />
-                        <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t ${item.gradient} p-2`}>
-                          <p className="text-white text-sm font-bold">{item.title}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleEdit(item)}
-                          className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
-                            darkMode
-                              ? 'bg-blue-500/20 text-blue-300 hover:bg-blue-500/30'
-                              : 'bg-blue-600 text-white hover:bg-blue-700'
-                          }`}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item._id)}
-                          className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
-                            darkMode
-                              ? 'bg-red-500/20 text-red-300 hover:bg-red-500/30'
-                              : 'bg-red-600 text-white hover:bg-red-700'
-                          }`}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className={`text-center py-8 rounded-lg border-2 border-dashed ${
-                      darkMode ? 'border-moon-gold/20 text-moon-silver/40' : 'border-gray-300 text-gray-400'
-                    }`}>
-                      <p className="text-sm">No active item</p>
-                      <p className="text-xs mt-1">Click "Add Hero Item" above</p>
-                    </div>
-                  )}
-
-                  {/* Show inactive items */}
-                  {inactiveItems.length > 0 && (
-                    <div className="mt-4 pt-4 border-t border-opacity-20">
-                      <p className={`text-xs mb-2 ${darkMode ? 'text-moon-silver/60' : 'text-gray-500'}`}>
-                        Inactive ({inactiveItems.length}):
-                      </p>
-                      {inactiveItems.map(inactive => (
-                        <div key={inactive._id} className="flex items-center justify-between text-xs mb-2">
-                          <span className={darkMode ? 'text-moon-silver/80' : 'text-gray-600'}>
-                            {inactive.title}
-                          </span>
-                          <button
-                            onClick={() => toggleActive(inactive)}
-                            className={`px-2 py-1 rounded text-xs ${
-                              darkMode ? 'bg-green-500/20 text-green-300' : 'bg-green-100 text-green-700'
-                            }`}
-                          >
-                            Activate
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </motion.div>
-              );
-            })}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[40px] px-3.5 border border-grid bg-canvas hover:bg-ink hover:text-canvas font-mono text-[11px] uppercase tracking-wider font-semibold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <span>View Live Hero</span>
+            <LuExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+          <Button variant="secondary" size="sm" onClick={() => openCreateModal('general')}>
+            <span>+ Flagship Hero</span>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => openCreateModal('solar-wobbler')}>
+            <span>+ Solar Wobbler</span>
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => openCreateModal('product')}>
+            <LuPlus className="w-4 h-4" aria-hidden="true" />
+            <span>Add Product Slide</span>
+          </Button>
+        </div>
       </div>
 
-      {/* Modal */}
-      <AnimatePresence>
-        {showModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50"
-            onClick={() => {
-              setShowModal(false);
-              resetForm();
-            }}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className={`rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto border ${
-                darkMode 
-                  ? 'bg-moon-midnight border-moon-gold/30' 
-                  : 'bg-white border-purple-100'
-              }`}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex justify-between items-center mb-6">
-                <h2 className={`text-2xl font-bold ${darkMode ? 'text-moon-gold' : 'text-gray-900'}`}>
-                  {editingItem ? 'Edit Hero Item' : 'Add Hero Item'}
-                </h2>
-                <button 
-                  onClick={() => {
-                    setShowModal(false);
-                    resetForm();
-                  }}
-                  className={`text-2xl ${darkMode ? 'text-moon-silver hover:text-moon-gold' : 'text-gray-500 hover:text-gray-700'}`}
-                >
-                  ×
-                </button>
-              </div>
+      {/* Slide Deck Grid */}
+      {loading ? (
+        <div className="p-12 border border-subtle bg-surface text-center font-mono text-xs uppercase tracking-wider text-ink-muted">
+          Loading hero exhibition deck...
+        </div>
+      ) : heroItems.length === 0 ? (
+        <div className="p-12 border border-subtle bg-surface text-center space-y-4">
+          <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
+            No admin hero slides configured. Homepage currently shows built-in curated fallback slides.
+          </p>
+          <Button variant="primary" size="sm" onClick={() => openCreateModal('product')}>
+            <LuPlus className="w-4 h-4" aria-hidden="true" />
+            <span>Create First Hero Slide</span>
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {heroItems.map((item, idx) => {
+            const rawThumb = resolveSlideRawImage(item);
+            const thumb =
+              typeof rawThumb === 'string' && rawThumb.includes('cloudinary.com')
+                ? optimizeCloudinaryUrl(rawThumb, 'medium')
+                : rawThumb;
+            const hasCustomImg = Boolean(item.customImage?.url);
+            const typeBadgeLabel =
+              item.slideType === 'solar-wobbler'
+                ? 'Solar Wobbler'
+                : item.slideType === 'general'
+                ? 'Flagship Theme'
+                : hasCustomImg
+                ? 'Custom Image'
+                : 'Product Photo';
 
-              <form onSubmit={handleSubmit} className="space-y-6">
-                {/* Product Selection */}
-                <div>
-                  <label className={`block text-sm font-medium mb-2 ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`}>
-                    Select Product *
-                  </label>
-                  <select
-                    value={formData.productId}
-                    onChange={(e) => handleProductChange(e.target.value)}
-                    required
-                    className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent ${
-                      darkMode 
-                        ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:ring-moon-gold' 
-                        : 'bg-white border-gray-300 text-gray-900 focus:ring-purple-600'
-                    }`}
-                  >
-                    <option value="">Choose a product...</option>
-                    {products.map(product => (
-                      <option key={product._id} value={product._id} className={darkMode ? 'bg-moon-midnight' : ''}>
-                        {product.name} - ৳{product.basePrice}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            return (
+              <div
+                key={item._id}
+                className="border border-grid bg-canvas flex flex-col justify-between"
+              >
+                {/* Museum Framed Thumbnail */}
+                <div className="p-4 bg-surface border-b border-subtle">
+                  <div className="bg-[#111111] dark:bg-[#1C1C20] border border-grid p-2 shadow-gallery">
+                    <div className="bg-canvas border border-subtle p-1.5 space-y-2">
+                      <div className="aspect-[4/3] bg-muted-bg relative overflow-hidden border border-subtle">
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={item.title}
+                            className="absolute inset-0 w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="absolute inset-0 flex items-center justify-center font-mono text-xs text-ink-muted">
+                            No Image
+                          </div>
+                        )}
+                      </div>
 
-                {/* Title */}
-                <div>
-                  <label className={`block text-sm font-medium mb-2 ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`}>
-                    Display Title *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    required
-                    className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent ${
-                      darkMode 
-                        ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver placeholder-moon-silver/40 focus:ring-moon-gold' 
-                        : 'bg-white border-gray-300 text-gray-900 focus:ring-purple-600'
-                    }`}
-                  />
-                </div>
-
-                {/* Position */}
-                <div>
-                  <label className={`block text-sm font-medium mb-2 ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`}>
-                    Position *
-                  </label>
-                  <select
-                    value={formData.position}
-                    onChange={(e) => setFormData({ ...formData, position: e.target.value })}
-                    required
-                    className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent ${
-                      darkMode 
-                        ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:ring-moon-gold' 
-                        : 'bg-white border-gray-300 text-gray-900 focus:ring-purple-600'
-                    }`}
-                  >
-                    {positions.map(pos => (
-                      <option key={pos.value} value={pos.value} className={darkMode ? 'bg-moon-midnight' : ''}>
-                        {pos.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Gradient */}
-                <div>
-                  <label className={`block text-sm font-medium mb-2 ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`}>
-                    Background Gradient
-                  </label>
-                  <div className="grid grid-cols-5 gap-2">
-                    {gradients.map(grad => (
-                      <button
-                        key={grad.value}
-                        type="button"
-                        onClick={() => setFormData({ ...formData, gradient: grad.value })}
-                        className={`p-4 rounded-lg border-2 transition-all ${
-                          formData.gradient === grad.value
-                            ? darkMode ? 'border-moon-gold' : 'border-purple-600'
-                            : darkMode ? 'border-moon-gold/20' : 'border-gray-300'
-                        }`}
-                      >
-                        <div className={`w-full h-8 ${grad.color} rounded`}></div>
-                        <p className={`text-xs mt-1 ${darkMode ? 'text-moon-silver' : 'text-gray-600'}`}>
-                          {grad.label}
-                        </p>
-                      </button>
-                    ))}
+                      <div className="flex items-center justify-between gap-2 px-0.5">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge variant={item.isActive ? 'success' : 'neutral'}>
+                            {item.isActive ? 'Active' : 'Paused'}
+                          </Badge>
+                          <Badge variant={hasCustomImg ? 'vermilion' : 'ink'}>
+                            {typeBadgeLabel}
+                          </Badge>
+                        </div>
+                        <span className="font-mono text-[11px] font-bold tabular-nums text-ink-muted">
+                          #{String(idx + 1).padStart(2, '0')}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Order */}
-                <div>
-                  <label className={`block text-sm font-medium mb-2 ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`}>
-                    Display Order
-                  </label>
-                  <input
-                    type="number"
-                    value={formData.order}
-                    onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) })}
-                    className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent ${
-                      darkMode 
-                        ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:ring-moon-gold' 
-                        : 'bg-white border-gray-300 text-gray-900 focus:ring-purple-600'
-                    }`}
-                  />
-                </div>
+                {/* Slide Info & Controls */}
+                <div className="p-4 space-y-4">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] uppercase tracking-widest text-vermilion truncate">
+                      {item.eyebrow || item.product?.category || 'EXHIBITION SLIDE'}
+                    </p>
+                    <h3 className="font-display font-bold text-base text-ink truncate mt-0.5">
+                      {item.title}
+                    </h3>
+                    <p className="font-mono text-[11px] text-ink-muted truncate mt-0.5">
+                      {item.product?.name
+                        ? `Linked: ${item.product.name}`
+                        : 'Editorial / Custom Destination'}
+                    </p>
+                  </div>
 
-                {/* Submit Buttons */}
-                <div className="flex gap-4 pt-4">
-                  <button
-                    type="submit"
-                    className={`flex-1 px-4 py-2 rounded-lg font-semibold ${
-                      darkMode 
-                        ? 'bg-gradient-to-r from-moon-gold to-moon-mystical text-moon-night hover:shadow-lg hover:shadow-moon-gold/50' 
-                        : 'bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-lg'
-                    }`}
-                  >
-                    {editingItem ? 'Update Item' : 'Create Item'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowModal(false);
-                      resetForm();
-                    }}
-                    className={`flex-1 px-4 py-2 border rounded-lg ${
-                      darkMode 
-                        ? 'border-moon-gold/30 text-moon-silver hover:bg-moon-gold/20' 
-                        : 'border-gray-300 text-gray-900 hover:bg-gray-50'
-                    }`}
-                  >
-                    Cancel
-                  </button>
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-subtle">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0 || reordering}
+                        onClick={() => moveSlide(idx, -1)}
+                        aria-label={`Move ${item.title} up`}
+                        className="min-w-[34px] min-h-[34px] border border-subtle hover:border-grid disabled:opacity-30 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <LuArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === heroItems.length - 1 || reordering}
+                        onClick={() => moveSlide(idx, 1)}
+                        aria-label={`Move ${item.title} down`}
+                        className="min-w-[34px] min-h-[34px] border border-subtle hover:border-grid disabled:opacity-30 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <LuArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <Button variant="secondary" size="sm" onClick={() => toggleActive(item)}>
+                        {item.isActive ? 'Pause' : 'Enable'}
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(item)}
+                        aria-label={`Edit ${item.title}`}
+                        className="min-w-[34px] min-h-[34px] px-2 border border-subtle hover:border-grid inline-flex items-center justify-center gap-1 font-mono text-[11px] uppercase cursor-pointer"
+                      >
+                        <LuPencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item._id)}
+                        aria-label={`Delete ${item.title}`}
+                        className="min-w-[34px] min-h-[34px] border border-subtle hover:border-status-danger hover:text-status-danger inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <LuTrash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Rich Split Editor Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingItem ? 'Edit Hero Exhibition Slide' : 'Create Hero Exhibition Slide'}
+        subtitle="Control linked product, upload custom artwork, customize framing placard & CTAs"
+        maxWidth="max-w-5xl"
+      >
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Form Column */}
+          <div className="lg:col-span-7 space-y-5">
+            {/* 1. Slide Type & Product Linking */}
+            <div className="p-4 border border-subtle bg-surface space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-ink font-semibold">
+                1 · Slide Type & Product Link
+              </p>
+
+              <Select
+                label="Slide Role"
+                value={formData.slideType}
+                onChange={(e) => setFormData({ ...formData, slideType: e.target.value })}
+              >
+                {SLIDE_TYPES.map((st) => (
+                  <option key={st.value} value={st.value}>
+                    {st.label}
+                  </option>
+                ))}
+              </Select>
+
+              <div className="relative">
+                <LuSearch
+                  className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Filter products by name or category..."
+                  className="w-full min-h-[40px] pl-9 pr-3 py-2 text-sm bg-canvas border border-subtle text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
+                />
+              </div>
+
+              <Select
+                label="Linked Catalog Product"
+                value={formData.productId}
+                onChange={(e) => handleProductChange(e.target.value)}
+              >
+                <option value="">— Custom Editorial Slide (No Linked Product) —</option>
+                {filteredProducts.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.name} ({p.category}) · ৳{p.basePrice}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            {/* 2. Image Controls */}
+            <div className="p-4 border border-subtle bg-surface space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[11px] uppercase tracking-widest text-ink font-semibold flex items-center gap-1.5">
+                  <LuImage className="w-3.5 h-3.5 text-vermilion" aria-hidden="true" />
+                  <span>2 · Slide Artwork Image</span>
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png,image/webp"
+                    onChange={handleCustomImageUpload}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={uploadingImage}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <LuUpload className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Upload Custom Image</span>
+                  </Button>
+                  {formData.customImage?.url && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          customImage: { url: '', publicId: '' },
+                        }))
+                      }
+                      className="min-h-[34px] px-2.5 border border-subtle hover:border-status-danger text-status-danger font-mono text-[10px] uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <LuX className="w-3 h-3" aria-hidden="true" />
+                      <span>Use Product Photo</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {selectedProduct?.images?.length > 0 && (
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted mb-2">
+                    Or pick from linked product gallery ({selectedProduct.images.length} available):
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedProduct.images.map((imgObj, idx) => {
+                      const raw = imgObj?.urls?.thumbnail || imgObj?.urls?.medium || imgObj?.url;
+                      const thumbUrl = raw ? optimizeCloudinaryUrl(raw, 'thumbnail') : '';
+                      const isChosen =
+                        !formData.customImage?.url && Number(formData.imageIndex) === idx;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              imageIndex: idx,
+                              customImage: { url: '', publicId: '' },
+                            }))
+                          }
+                          className={`relative w-14 h-16 border-2 overflow-hidden bg-muted-bg cursor-pointer transition-colors ${
+                            isChosen ? 'border-vermilion' : 'border-subtle hover:border-grid'
+                          }`}
+                          title={`Product image #${idx + 1}`}
+                        >
+                          {thumbUrl && (
+                            <img
+                              src={thumbUrl}
+                              alt={`Gallery option ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <Input
+                label="Custom Image URL Override"
+                placeholder="https://res.cloudinary.com/... (leave blank to use linked product photo)"
+                value={formData.customImage?.url || ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    customImage: { url: e.target.value, publicId: '' },
+                  }))
+                }
+              />
+            </div>
+
+            {/* 3. Slide Copy & Typography */}
+            <div className="p-4 border border-subtle bg-surface space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-ink font-semibold">
+                3 · Exhibition Copy & Placard
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Main Headline"
+                  required
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                />
+                <Input
+                  label="Vermilion Accent Line"
+                  value={formData.highlight}
+                  onChange={(e) => setFormData({ ...formData, highlight: e.target.value })}
+                />
+              </div>
+
+              <Input
+                label="Top Eyebrow Tag"
+                placeholder="e.g. 300 GSM ARCHIVAL PIGMENT MATTE"
+                value={formData.eyebrow}
+                onChange={(e) => setFormData({ ...formData, eyebrow: e.target.value })}
+              />
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="hero-subtitle-input"
+                  className="text-xs font-mono uppercase tracking-wider text-ink-secondary"
+                >
+                  Slide Subtitle
+                </label>
+                <textarea
+                  id="hero-subtitle-input"
+                  rows={2}
+                  value={formData.subtitle}
+                  onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
+                  placeholder="Optional museum description shown below the headline..."
+                  className="w-full px-3.5 py-2.5 text-sm rounded-control bg-canvas text-ink placeholder:text-ink-muted border border-subtle hover:border-grid focus:border-ink focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Input
+                  label="Frame Placard Title"
+                  placeholder="Auto from product"
+                  value={formData.frameTitle}
+                  onChange={(e) => setFormData({ ...formData, frameTitle: e.target.value })}
+                />
+                <Input
+                  label="Frame Spec"
+                  value={formData.frameSpec}
+                  onChange={(e) => setFormData({ ...formData, frameSpec: e.target.value })}
+                />
+                <Input
+                  label="Price / Series Tag"
+                  placeholder="e.g. From ৳149"
+                  value={formData.priceTag}
+                  onChange={(e) => setFormData({ ...formData, priceTag: e.target.value })}
+                />
+              </div>
+            </div>
+
+            {/* 4. CTAs & Ordering */}
+            <div className="p-4 border border-subtle bg-surface space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-ink font-semibold">
+                4 · Buttons & Display Order
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Primary CTA Label"
+                  value={formData.ctaText}
+                  onChange={(e) => setFormData({ ...formData, ctaText: e.target.value })}
+                />
+                <Input
+                  label="Primary CTA Route"
+                  placeholder="/products/..."
+                  value={formData.ctaLink}
+                  onChange={(e) => setFormData({ ...formData, ctaLink: e.target.value })}
+                />
+                <Input
+                  label="Secondary CTA Label"
+                  value={formData.secondaryCtaText}
+                  onChange={(e) => setFormData({ ...formData, secondaryCtaText: e.target.value })}
+                />
+                <Input
+                  label="Secondary CTA Route"
+                  placeholder="/products"
+                  value={formData.secondaryCtaLink}
+                  onChange={(e) => setFormData({ ...formData, secondaryCtaLink: e.target.value })}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 items-end pt-1">
+                <Input
+                  label="Sort Order Index"
+                  type="number"
+                  value={formData.order}
+                  onChange={(e) => setFormData({ ...formData, order: Number(e.target.value) })}
+                />
+                <label className="min-h-[44px] px-3 border border-subtle bg-canvas flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.isActive)}
+                    onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                    className="w-4 h-4 accent-[#E10600]"
+                  />
+                  <span className="font-mono text-xs uppercase tracking-wider text-ink">
+                    Publish Live on Homepage
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={saving}>
+                {editingItem ? 'Save Slide Changes' : 'Publish Hero Slide'}
+              </Button>
+            </div>
+          </div>
+
+          {/* Right Live Preview Column */}
+          <div className="lg:col-span-5">
+            <div className="lg:sticky lg:top-4 border border-grid bg-surface p-4 space-y-4">
+              <div className="flex items-center justify-between border-b border-subtle pb-2">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-vermilion font-semibold">
+                  LIVE THEME-ADAPTIVE PREVIEW
+                </span>
+                <span className="font-mono text-[10px] text-ink-muted">
+                  ORDER #{String((formData.order ?? 0) + 1).padStart(2, '0')}
+                </span>
+              </div>
+
+              {/* Mini Headline Preview */}
+              <div className="space-y-1.5">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted truncate">
+                  {previewEyebrow}
+                </p>
+                <p className="font-display text-2xl font-bold leading-tight text-ink">
+                  {previewTitle}
+                  <span className="block text-vermilion">{previewHighlight}</span>
+                </p>
+              </div>
+
+              {/* Museum Frame Preview (Matches HeroCarousel.jsx exactly) */}
+              <div className="bg-[#111111] dark:bg-[#1C1C20] border border-grid p-2.5 shadow-frame">
+                <div className="bg-canvas border border-subtle p-2 flex flex-col gap-2">
+                  <div className="relative w-full aspect-[4/5] overflow-hidden bg-muted-bg border border-subtle">
+                    {previewImageUrl ? (
+                      <img
+                        src={previewImageUrl}
+                        alt={previewFrameTitle}
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center font-mono text-xs text-ink-muted p-4 text-center">
+                        Select a product or upload custom artwork to preview
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border-t border-subtle pt-2 px-1 flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-vermilion inline-flex items-center gap-1 font-semibold">
+                        <LuSparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{previewPriceTag}</span>
+                      </span>
+                      <p className="font-display text-xs font-bold text-ink truncate">
+                        {previewFrameTitle}
+                      </p>
+                      <p className="font-mono text-[10px] text-ink-muted truncate">
+                        {formData.frameSpec || '300 GSM Archival Pigment'}
+                      </p>
+                    </div>
+                    <span className="font-mono text-[10px] text-ink-muted tabular-nums border border-subtle bg-surface px-1.5 py-0.5 shrink-0">
+                      {String((formData.order ?? 0) + 1).padStart(2, '0')} /{' '}
+                      {String(Math.max(1, heroItems.length + (editingItem ? 0 : 1))).padStart(2, '0')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

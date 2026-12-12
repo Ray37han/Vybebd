@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
-import { motion } from 'framer-motion';
+import { useNavigate, Link } from 'react-router-dom';
+import { LuUser, LuShield, LuPackage, LuPencil, LuSave, LuX, LuLogOut } from 'react-icons/lu';
 import { useAuthStore } from '../store';
 import { authAPI } from '../api';
+import SEOHead from '../components/SEOHead';
+import Input from '../components/ui/Input';
+import Button from '../components/ui/Button';
+import Badge from '../components/ui/Badge';
 import toast from 'react-hot-toast';
-import { FiUser, FiMail, FiPhone, FiMapPin, FiEdit2, FiSave, FiX, FiShield, FiPackage } from 'react-icons/fi';
 
 export default function Account() {
   const navigate = useNavigate();
@@ -16,53 +18,11 @@ export default function Account() {
     name: '',
     email: '',
     phone: '',
-    address: {
-      street: '',
-      city: '',
-      state: '',
-      zipCode: '',
-      country: 'Bangladesh'
-    }
+    address: { street: '', city: '', state: '', zipCode: '', country: 'Bangladesh' },
   });
 
   useEffect(() => {
-    if (user) {
-      setFormData({
-        name: user.name || '',
-        email: user.email || '',
-        phone: user.phone || '',
-        address: {
-          street: user.address?.street || '',
-          city: user.address?.city || '',
-          state: user.address?.state || '',
-          zipCode: user.address?.zipCode || '',
-          country: user.address?.country || 'Bangladesh'
-        }
-      });
-    }
-  }, [user]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-
-    try {
-      const { data } = await authAPI.updateProfile({
-        name: formData.name,
-        phone: formData.phone,
-        address: formData.address
-      });
-      setUser(data.data);
-      toast.success('Profile updated successfully!');
-      setIsEditing(false);
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update profile');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCancel = () => {
+    if (!user) return;
     setFormData({
       name: user.name || '',
       email: user.email || '',
@@ -72,285 +32,164 @@ export default function Account() {
         city: user.address?.city || '',
         state: user.address?.state || '',
         zipCode: user.address?.zipCode || '',
-        country: user.address?.country || 'Bangladesh'
-      }
+        country: user.address?.country || 'Bangladesh',
+      },
     });
-    setIsEditing(false);
-  };
+  }, [user]);
 
   if (!user) {
     navigate('/login');
     return null;
   }
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const { data } = await authAPI.updateProfile({
+        name: formData.name,
+        phone: formData.phone,
+        address: formData.address,
+      });
+      setUser(data.data);
+      toast.success('Profile updated');
+      setIsEditing(false);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update profile');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <>
-    <Helmet>
-      <title>My Account | VYBE - Premium Posters Bangladesh</title>
-      <meta name="description" content="Manage your VYBE account settings, profile, and delivery addresses." />
-      <meta name="robots" content="noindex, nofollow" />
-    </Helmet>
-    <div className="pt-24 pb-12 min-h-screen bg-gray-50 dark:bg-gradient-to-br dark:from-moon-night dark:via-moon-midnight dark:to-moon-night">
-      <div className="container mx-auto px-4 max-w-4xl">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          {/* Header */}
-          <div className="card mb-6 p-6">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white text-2xl font-bold">
-                  {user.name?.charAt(0).toUpperCase() || 'U'}
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold dark:text-moon-silver">{user.name}</h1>
-                  <p className="text-gray-600 dark:text-moon-silver/70">{user.email}</p>
-                  {user.role === 'admin' && (
-                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-1 bg-purple-100 dark:bg-moon-gold/20 text-purple-700 dark:text-moon-gold text-xs font-semibold rounded-full">
-                      <FiShield className="w-3 h-3" />
-                      Admin
-                    </span>
-                  )}
-                </div>
+      <SEOHead
+        title="My Account | VYBE Bangladesh"
+        description="Manage your VYBE profile and saved Bangladesh shipping details."
+        canonicalPath="/account"
+        noIndex
+      />
+
+      <div className="min-h-screen bg-canvas text-ink border-b border-grid">
+        <div className="max-w-rail mx-auto border-x border-subtle">
+          <div className="p-6 sm:p-10 border-b border-grid bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 bg-ink text-canvas font-display font-bold text-xl flex items-center justify-center border border-grid">
+                {(user.name?.charAt(0) || 'V').toUpperCase()}
               </div>
-              
-              {!isEditing ? (
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="btn-secondary flex items-center gap-2"
-                >
-                  <FiEdit2 className="w-4 h-4" />
-                  Edit Profile
-                </button>
-              ) : (
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleCancel}
-                    className="px-4 py-2 border border-gray-300 dark:border-moon-gold/30 rounded-lg hover:bg-gray-100 dark:hover:bg-moon-midnight/50 transition-colors dark:text-moon-silver"
-                  >
-                    <FiX className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={handleSubmit}
-                    disabled={loading}
-                    className="btn-primary flex items-center gap-2"
-                  >
-                    <FiSave className="w-4 h-4" />
-                    {loading ? 'Saving...' : 'Save'}
-                  </button>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="font-display text-2xl sm:text-3xl font-bold">{user.name}</h1>
+                  {user.role === 'admin' && <Badge variant="vermilion">Admin</Badge>}
                 </div>
+                <p className="font-mono text-xs text-ink-muted">{user.email || user.phone}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {user.role === 'admin' && (
+                <Link
+                  to="/admin"
+                  className="min-h-[44px] px-4 bg-vermilion text-white font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-2"
+                >
+                  <LuShield className="w-4 h-4" aria-hidden="true" />
+                  <span>Admin Ops</span>
+                </Link>
+              )}
+              <Link
+                to="/my-orders"
+                className="min-h-[44px] px-4 border border-grid bg-canvas hover:bg-ink hover:text-canvas font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-2 transition-colors"
+              >
+                <LuPackage className="w-4 h-4" aria-hidden="true" />
+                <span>My Orders</span>
+              </Link>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  authAPI.logout().catch(() => {});
+                  logout();
+                  navigate('/');
+                }}
+              >
+                <LuLogOut className="w-4 h-4" aria-hidden="true" />
+                <span>Sign Out</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-10 max-w-3xl">
+            <div className="flex items-center justify-between mb-6 pb-3 border-b border-subtle">
+              <h2 className="font-mono text-xs uppercase tracking-widest text-ink font-semibold flex items-center gap-2">
+                <LuUser className="w-4 h-4 text-vermilion" aria-hidden="true" />
+                <span>Collector Profile &amp; Address</span>
+              </h2>
+              {!isEditing && (
+                <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}>
+                  <LuPencil className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Edit</span>
+                </Button>
               )}
             </div>
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-4 bg-purple-50 dark:bg-moon-midnight/50 rounded-lg border border-purple-100 dark:border-moon-gold/20">
-                <div className="flex items-center gap-3">
-                  <FiPackage className="w-8 h-8 text-purple-600 dark:text-moon-gold" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-moon-silver/70">Total Orders</p>
-                    <p className="text-2xl font-bold dark:text-moon-silver">{user.orders?.length || 0}</p>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="p-4 bg-blue-50 dark:bg-moon-midnight/50 rounded-lg border border-blue-100 dark:border-moon-gold/20">
-                <div className="flex items-center gap-3">
-                  <FiMail className="w-8 h-8 text-blue-600 dark:text-moon-gold" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-moon-silver/70">Email Status</p>
-                    <p className="text-lg font-bold dark:text-moon-silver">
-                      {user.emailVerified === false ? (
-                        <span className="text-red-600 dark:text-red-400">Not Verified</span>
-                      ) : (
-                        <span className="text-green-600 dark:text-green-400">Verified</span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="p-4 bg-green-50 dark:bg-moon-midnight/50 rounded-lg border border-green-100 dark:border-moon-gold/20">
-                <div className="flex items-center gap-3">
-                  <FiUser className="w-8 h-8 text-green-600 dark:text-moon-gold" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-moon-silver/70">Member Since</p>
-                    <p className="text-lg font-bold dark:text-moon-silver">
-                      {new Date(user.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Account Details */}
-          <div className="card p-6">
-            <h2 className="text-xl font-bold mb-6 dark:text-moon-silver">Account Information</h2>
-            
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Personal Information */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold dark:text-moon-silver flex items-center gap-2">
-                  <FiUser className="w-5 h-5" />
-                  Personal Information
-                </h3>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">Name</label>
-                    <input
-                      type="text"
-                      disabled={!isEditing}
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="input-field disabled:bg-gray-100 dark:disabled:bg-moon-midnight/30 dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">Email</label>
-                    <input
-                      type="email"
-                      disabled
-                      value={formData.email}
-                      className="input-field disabled:bg-gray-100 dark:disabled:bg-moon-midnight/30 dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver"
-                    />
-                    <p className="text-xs text-gray-500 dark:text-moon-silver/50 mt-1">Email cannot be changed</p>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">Phone</label>
-                    <input
-                      type="tel"
-                      disabled={!isEditing}
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="input-field disabled:bg-gray-100 dark:disabled:bg-moon-midnight/30 dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40"
-                      placeholder="+880 1234567890"
-                    />
-                  </div>
-                </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Full Name"
+                  value={formData.name}
+                  disabled={!isEditing}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                />
+                <Input label="Email" value={formData.email} disabled />
               </div>
 
-              {/* Address */}
-              <div className="space-y-4 pt-6 border-t border-gray-200 dark:border-moon-gold/20">
-                <h3 className="text-lg font-semibold dark:text-moon-silver flex items-center gap-2">
-                  <FiMapPin className="w-5 h-5" />
-                  Shipping Address
-                </h3>
-                
-                <div className="grid grid-cols-1 gap-4">
-                  <div>
-                    <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">Street Address</label>
-                    <input
-                      type="text"
-                      disabled={!isEditing}
-                      value={formData.address.street}
-                      onChange={(e) => setFormData({ 
-                        ...formData, 
-                        address: { ...formData.address, street: e.target.value }
-                      })}
-                      className="input-field disabled:bg-gray-100 dark:disabled:bg-moon-midnight/30 dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40"
-                      placeholder="123 Main St, Apartment 4B"
-                    />
-                  </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">City</label>
-                      <input
-                        type="text"
-                        disabled={!isEditing}
-                        value={formData.address.city}
-                        onChange={(e) => setFormData({ 
-                          ...formData, 
-                          address: { ...formData.address, city: e.target.value }
-                        })}
-                        className="input-field disabled:bg-gray-100 dark:disabled:bg-moon-midnight/30 dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40"
-                        placeholder="Dhaka"
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">State/Division</label>
-                      <input
-                        type="text"
-                        disabled={!isEditing}
-                        value={formData.address.state}
-                        onChange={(e) => setFormData({ 
-                          ...formData, 
-                          address: { ...formData.address, state: e.target.value }
-                        })}
-                        className="input-field disabled:bg-gray-100 dark:disabled:bg-moon-midnight/30 dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40"
-                        placeholder="Dhaka Division"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">Postal Code</label>
-                      <input
-                        type="text"
-                        disabled={!isEditing}
-                        value={formData.address.zipCode}
-                        onChange={(e) => setFormData({ 
-                          ...formData, 
-                          address: { ...formData.address, zipCode: e.target.value }
-                        })}
-                        className="input-field disabled:bg-gray-100 dark:disabled:bg-moon-midnight/30 dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40"
-                        placeholder="1205"
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">Country</label>
-                      <input
-                        type="text"
-                        disabled={!isEditing}
-                        value={formData.address.country}
-                        onChange={(e) => setFormData({ 
-                          ...formData, 
-                          address: { ...formData.address, country: e.target.value }
-                        })}
-                        className="input-field disabled:bg-gray-100 dark:disabled:bg-moon-midnight/30 dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40"
-                      />
-                    </div>
-                  </div>
-                </div>
+              <Input
+                label="Phone"
+                value={formData.phone}
+                disabled={!isEditing}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <Input
+                  label="Street Address"
+                  value={formData.address.street}
+                  disabled={!isEditing}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      address: { ...formData.address, street: e.target.value },
+                    })
+                  }
+                />
+                <Input
+                  label="District / City"
+                  value={formData.address.city}
+                  disabled={!isEditing}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      address: { ...formData.address, city: e.target.value },
+                    })
+                  }
+                />
               </div>
 
-              {/* Actions */}
-              <div className="pt-6 border-t border-gray-200 dark:border-moon-gold/20 flex justify-between">
-                <button
-                  type="button"
-                  onClick={() => navigate('/my-orders')}
-                  className="btn-secondary flex items-center gap-2"
-                >
-                  <FiPackage className="w-4 h-4" />
-                  View Orders
-                </button>
-                
-                <button
-                  type="button"
-                  onClick={() => {
-                    logout();
-                    navigate('/');
-                    toast.success('Logged out successfully');
-                  }}
-                  className="px-4 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
-                >
-                  Logout
-                </button>
-              </div>
+              {isEditing && (
+                <div className="flex items-center gap-3 pt-4">
+                  <Button type="submit" variant="primary" loading={loading}>
+                    <LuSave className="w-4 h-4" aria-hidden="true" />
+                    <span>Save Changes</span>
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => setIsEditing(false)}>
+                    <LuX className="w-4 h-4" aria-hidden="true" />
+                    <span>Cancel</span>
+                  </Button>
+                </div>
+              )}
             </form>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </div>
     </>
   );
 }

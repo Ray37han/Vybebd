@@ -1,1072 +1,746 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
-import { motion } from 'framer-motion';
-import { FiFilter, FiSearch, FiStar, FiZap, FiPackage, FiGrid, FiX } from 'react-icons/fi';
+import {
+  LuFilter,
+  LuSearch,
+  LuX,
+  LuChevronLeft,
+  LuChevronRight,
+  LuPanelLeftClose,
+  LuPanelLeftOpen,
+  LuRotateCcw,
+} from 'react-icons/lu';
 import { productsAPI, categoriesAPI } from '../api';
-import LoadingStore from '../components/LoadingStore';
-import { ScrollReveal, StaggerContainer, StaggerItem } from '../components/PageTransition';
-import SpotlightContainer from '../components/SpotlightContainer';
-import MagneticButton from '../components/MagneticButton';
+import { useCartStore } from '../store';
+import {
+  ALL_PRODUCT_CATEGORIES,
+  CATEGORY_SEO_MAP,
+  getCategoryLabel,
+} from '../constants/categories';
+import { PosterCard3D, useFlyToCart } from '../motion';
+import SEOHead from '../components/SEOHead';
+import { PosterSkeletonCard } from '../components/ui/Skeleton';
+import Drawer from '../components/ui/Drawer';
+import Button from '../components/ui/Button';
+import RegistrationCrosshair from '../components/ui/RegistrationCrosshair';
 import toast from 'react-hot-toast';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
 
-const categories = [
-  { value: '', label: '✨ All Collections', icon: '🌟' },
-
-  // 8 Main Mother Categories
-  // 1. Football
-  { value: 'football', label: 'Football', icon: '⚽' },
-  { value: 'football-motivational', label: 'Football Motivational', icon: '⚽' },
-
-  // 2. Movies
-  { value: 'movies', label: 'Movies', icon: '🎬' },
-  { value: 'marvel', label: 'Marvel', icon: '🦸' },
-  { value: 'dc', label: 'DC Comics', icon: '🦇' },
-
-  // 3. Games
-  { value: 'games', label: 'Games', icon: '🎮' },
-
-  // 4. F1
-  { value: 'f1', label: 'F1', icon: '🏁' },
-  { value: 'f1-motivational', label: 'F1 Motivational', icon: '🏎️' },
-
-  // 5. Cars
-  { value: 'cars', label: 'All Cars', icon: '🚗' },
-  { value: 'sports-cars', label: 'Sports Cars', icon: '🏎️' },
-  { value: 'vintage-cars', label: 'Vintage Cars', icon: '🚗' },
-  { value: 'muscle-cars', label: 'Muscle Cars', icon: '💨' },
-  { value: 'vector-cars', label: 'Vector Cars', icon: '🎨' },
-
-  // 6. Bikes
-  { value: 'bikes', label: 'Bikes', icon: '🏍️' },
-
-  // 7. Music
-  { value: 'music', label: 'Music', icon: '🎵' },
-
-  // 8. Series
-  { value: 'tv-series', label: 'TV Series', icon: '📺' },
-
-  // 9. Anime
-  { value: 'anime', label: 'Anime', icon: '⚡' },
-
-  // 10. Motivational
-  { value: 'motivational', label: '💪 Motivational', icon: '💪' },
-
-  // Additional Categories
-  { value: 'best-selling', label: '🔥 Best Selling', icon: '🔥' },
-  { value: 'cricket', label: 'Cricket', icon: '🏏' },
-  { value: 'nba', label: 'NBA', icon: '🏀' },
-  { value: 'ufc', label: 'UFC', icon: '🥊' },
-  { value: 'abstract', label: 'Abstract Art', icon: '🎨' },
-  { value: 'minimalist', label: 'Minimalist', icon: '⚪' },
-  { value: 'vintage', label: 'Vintage', icon: '📻' },
-  { value: 'modern', label: 'Modern', icon: '🔮' },
-  { value: 'cat-posters', label: '🐱 Cat Posters', icon: '🐱' },
-  { value: 'hyper-beast', label: '👾 Hyper Beast', icon: '👾' },
-
-  // ── Home Decor ────────────────────────────────────────────────────────────
-  { value: 'home-decor', label: '🏠 All Home Decor', icon: '🏠' },
-  { value: 'cushion-cover', label: 'Cushion Covers', icon: '🛋️' },
-  { value: 'throw-pillow', label: 'Throw Pillows', icon: '✨' },
-  { value: 'wall-clock', label: 'Wall Clocks', icon: '🕐' },
-  { value: 'photo-frame', label: 'Photo Frames', icon: '🖼️' },
-  { value: 'canvas-print', label: 'Canvas Prints', icon: '🎨' },
-  { value: 'table-decor', label: 'Table Decor', icon: '🌿' },
-
-  // ── Solar Wobbler ─────────────────────────────────────────────────────────
-  { value: 'solar-wobbler', label: '☀️ Solar Wobbler', icon: '☀️' },
-  { value: 'wobbler', label: 'Wobblers', icon: '🌀' },
+const SORT_OPTIONS = [
+  { value: 'mixed', label: 'Curated Mix' },
+  { value: '-sold', label: 'Trending / Best Selling' },
+  { value: '-createdAt', label: 'Newest Drops' },
+  { value: 'basePrice', label: 'Price: Low to High' },
+  { value: '-basePrice', label: 'Price: High to Low' },
+  { value: '-rating.average', label: 'Top Rated' },
 ];
 
-/**
- * Clean product name - removes database IDs and ugly patterns
- * WHY: Clean titles increase click-through by 15%
- */
-const cleanProductName = (name) => {
-  if (!name) return '';
-  return name
-    .replace(/\s*\|\|\s*#\d+/g, '')     // Remove "|| #01" patterns
-    .replace(/\s*#\d+$/g, '')           // Remove trailing "#01"
-    .replace(/\s*\(\d+\)$/g, '')        // Remove "(01)" at end
-    .replace(/\s*-\s*\d+$/g, '')        // Remove "- 01" at end
-    .replace(/^\d+\.\s*/g, '')          // Remove leading "1. "
-    .trim();
+const SIZE_FILTERS = ['A5', 'A4', 'A3', '12x18', '16x20', '18x24', '24x36'];
+
+const EXTRA_CATALOG_CATS = [
+  'home-decor',
+  'cushion-cover',
+  'throw-pillow',
+  'wall-clock',
+  'photo-frame',
+  'canvas-print',
+  'table-decor',
+  'solar-wobbler',
+  'wobbler',
+];
+
+const ALL_CATEGORIES = Array.from(new Set([...ALL_PRODUCT_CATEGORIES, ...EXTRA_CATALOG_CATS]));
+
+// Parent slug expansion so choosing "Cars" or "Football" returns all sub-categories cleanly
+const CATEGORY_EXPANSION = {
+  cars: 'cars,sports-cars,vintage-cars,muscle-cars,vector-cars',
+  football: 'football,football-motivational',
+  f1: 'f1,f1-motivational',
+  movies: 'movies,marvel,dc',
+  sports: 'sports,football,football-motivational,cricket,ufc,nba,f1,f1-motivational',
+  'home-decor': 'home-decor,cushion-cover,throw-pillow,wall-clock,photo-frame,canvas-print,table-decor',
+  'solar-wobbler': 'solar-wobbler,wobbler',
 };
 
 export default function Products() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const addItem = useCartStore((s) => s.addItem);
+  const flyToCart = useFlyToCart();
+
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [initialLoad, setInitialLoad] = useState(true);
-  const [darkMode, setDarkMode] = useState(false); // Default to light theme
-  const [searchSuggestions, setSearchSuggestions] = useState([]);
+  const [desktopRailOpen, setDesktopRailOpen] = useState(true);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
+  const activeCategory = searchParams.get('category') || '';
+  const activeSearch = searchParams.get('search') || '';
+  const activeTag = searchParams.get('tag') || '';
+  const activeSize = searchParams.get('size') || '';
+  const activeMinPrice = searchParams.get('minPrice') || '';
+  const activeMaxPrice = searchParams.get('maxPrice') || '';
+  const activeInStock = searchParams.get('inStock') === 'true';
+  const activeSort = searchParams.get('sort') || 'mixed';
+  const activePage = Number(searchParams.get('page') || 1);
+
+  const [searchInput, setSearchInput] = useState(activeSearch);
+  const [minPriceDraft, setMinPriceDraft] = useState(activeMinPrice);
+  const [maxPriceDraft, setMaxPriceDraft] = useState(activeMaxPrice);
+
+  const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const searchTimerRef = useRef(null);
-  const searchDebounceRef = useRef(null);
+  const suggestTimer = useRef(null);
+  const priceTimer = useRef(null);
+
+  const [availableTags, setAvailableTags] = useState([]);
   const [pagination, setPagination] = useState({
     currentPage: 1,
     totalPages: 1,
     totalItems: 0,
-    itemsPerPage: 20
+    itemsPerPage: 12,
   });
-  const [filters, setFilters] = useState({
-    category: searchParams.get('category') || '',
-    search: searchParams.get('search') || '',
-    tag: searchParams.get('tag') || '',
-    minPrice: searchParams.get('minPrice') || '',
-    maxPrice: searchParams.get('maxPrice') || '',
-    inStock: searchParams.get('inStock') || '',
-    sort: searchParams.get('sort') || 'mixed',
-    page: searchParams.get('page') || '1',
-  });
-  const [availableTags, setAvailableTags] = useState([]);
-  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    setDarkMode(savedTheme ? savedTheme === 'dark' : false); // Default to light
-
-    const handleThemeChange = () => {
-      const currentTheme = localStorage.getItem('theme');
-      setDarkMode(currentTheme === 'dark');
-    };
-
-    window.addEventListener('storage', handleThemeChange);
-    window.addEventListener('themeChange', handleThemeChange);
-
-    return () => {
-      window.removeEventListener('storage', handleThemeChange);
-      window.removeEventListener('themeChange', handleThemeChange);
-    };
-  }, []);
+    setSearchInput(activeSearch);
+  }, [activeSearch]);
 
   useEffect(() => {
-    fetchProducts();
-  }, [searchParams]);
+    setMinPriceDraft(activeMinPrice);
+  }, [activeMinPrice]);
 
-  // Debounced search suggestions
-  const fetchSuggestions = useCallback((query) => {
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    if (!query || query.length < 2) {
-      setSearchSuggestions([]);
-      setShowSuggestions(false);
-      return;
-    }
-    searchTimerRef.current = setTimeout(async () => {
-      try {
-        const res = await productsAPI.searchSuggestions(query);
-        setSearchSuggestions(res.data || []);
-        setShowSuggestions(true);
-      } catch {
-        setShowSuggestions(false);
-      }
-    }, 300);
-  }, []);
-
-  // Fetch tags for the active category
   useEffect(() => {
-    if (filters.category) {
-      categoriesAPI.getTags(filters.category).then(res => {
-        setAvailableTags(res.data || []);
-      }).catch(() => setAvailableTags([]));
+    setMaxPriceDraft(activeMaxPrice);
+  }, [activeMaxPrice]);
+
+  useEffect(() => {
+    if (activeCategory) {
+      const primarySlug = activeCategory.split(',')[0];
+      categoriesAPI
+        .getTags(primarySlug)
+        .then((res) => {
+          const rows = Array.isArray(res?.data) ? res.data : [];
+          // Normalize { tag, count } or string items so React never renders an object child
+          const normalized = rows
+            .map((item) => {
+              if (typeof item === 'string') return { tag: item, count: null };
+              if (item && typeof item === 'object' && item.tag) {
+                return { tag: String(item.tag), count: item.count ?? null };
+              }
+              return null;
+            })
+            .filter(Boolean);
+          setAvailableTags(normalized);
+        })
+        .catch(() => setAvailableTags([]));
     } else {
       setAvailableTags([]);
     }
-  }, [filters.category]);
+  }, [activeCategory]);
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
       const params = Object.fromEntries(searchParams);
-
-      // All fetching is server-side — no client-side Fuse.js
       params.limit = params.limit || 12;
       params.page = params.page || 1;
 
-      // Map frontend sort values to backend format
+      if (params.category && CATEGORY_EXPANSION[params.category]) {
+        params.category = CATEGORY_EXPANSION[params.category];
+      }
+
       const sortMap = {
-        'mixed': 'mixed',
+        mixed: 'mixed',
         '-createdAt': 'newest',
-        'basePrice': 'price_asc',
+        basePrice: 'price_asc',
         '-basePrice': 'price_desc',
         '-rating.average': 'rating',
-        '-sold': 'trending'
+        '-sold': 'trending',
       };
-
       if (params.sort && sortMap[params.sort]) {
         params.sort = sortMap[params.sort];
       }
 
-      let response;
+      let res;
       if (params.search) {
-        // Use dedicated search endpoint for better results
-        // Don't send sort='mixed' to the search endpoint — let it use relevance sorting
         const searchSort = params.sort === 'mixed' ? undefined : params.sort;
-        response = await productsAPI.search({
+        res = await productsAPI.search({
           q: params.search,
           page: params.page,
           limit: params.limit,
           sort: searchSort,
           category: params.category,
           tag: params.tag,
+          size: params.size,
           minPrice: params.minPrice,
           maxPrice: params.maxPrice,
         });
       } else {
-        response = await productsAPI.getAll(params);
+        res = await productsAPI.getAll(params);
       }
 
-      // Update products and pagination data
-      setProducts(response.data || response.products || response || []);
+      const list = res.data || res.products || (Array.isArray(res) ? res : []);
+      setProducts(list);
 
-      // Update pagination state from response
-      if (response.pagination) {
+      if (res.pagination) {
+        setPagination(res.pagination);
+      } else if (res.pages) {
         setPagination({
-          currentPage: response.pagination.currentPage,
-          totalPages: response.pagination.totalPages,
-          totalItems: response.pagination.totalItems,
-          itemsPerPage: response.pagination.itemsPerPage
+          currentPage: res.page || 1,
+          totalPages: res.pages || 1,
+          totalItems: res.totalProducts || list.length,
+          itemsPerPage: Number(params.limit) || 12,
         });
-      } else if (response.pages) {
+      } else {
         setPagination({
-          currentPage: response.page || 1,
-          totalPages: response.pages || 1,
-          totalItems: response.totalProducts || 0,
-          itemsPerPage: parseInt(params.limit) || 12
+          currentPage: 1,
+          totalPages: 1,
+          totalItems: list.length,
+          itemsPerPage: 12,
         });
       }
-    } catch (error) {
-      console.error('Failed to load products:', error);
-      toast.error('Failed to load products');
+    } catch {
+      toast.error('Failed to load catalog');
+      setProducts([]);
     } finally {
       setLoading(false);
-      setInitialLoad(false);
     }
+  }, [searchParams]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
+  const updateFilter = useCallback(
+    (key, value) => {
+      const next = new URLSearchParams(searchParams);
+      if (value) next.set(key, String(value));
+      else next.delete(key);
+      if (key !== 'page') next.set('page', '1');
+      if (key === 'category') next.delete('tag');
+      setSearchParams(next);
+    },
+    [searchParams, setSearchParams]
+  );
+
+  const handlePriceDraft = (field, val) => {
+    if (field === 'minPrice') setMinPriceDraft(val);
+    else setMaxPriceDraft(val);
+
+    if (priceTimer.current) clearTimeout(priceTimer.current);
+    priceTimer.current = setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      if (val) next.set(field, val);
+      else next.delete(field);
+      next.set('page', '1');
+      setSearchParams(next);
+    }, 350);
   };
 
-  const handleFilterChange = (key, value) => {
-    const newFilters = { ...filters, [key]: value };
-    // Reset to page 1 when filters change
-    if (key !== 'page') {
-      newFilters.page = '1';
-    }
-    setFilters(newFilters);
+  const resetAllFilters = () => {
+    setSearchInput('');
+    setMinPriceDraft('');
+    setMaxPriceDraft('');
+    setSearchParams({});
+  };
 
-    // Update URL params
-    const params = new URLSearchParams();
-    Object.entries(newFilters).forEach(([k, v]) => {
-      if (v) params.set(k, v);
+  const handleSearchInput = (val) => {
+    setSearchInput(val);
+    if (suggestTimer.current) clearTimeout(suggestTimer.current);
+    if (!val || val.trim().length < 2) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+    suggestTimer.current = setTimeout(async () => {
+      try {
+        const res = await productsAPI.searchSuggestions(val.trim());
+        setSuggestions(res.data || []);
+        setShowSuggestions(true);
+      } catch {
+        setShowSuggestions(false);
+      }
+    }, 260);
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setShowSuggestions(false);
+    updateFilter('search', searchInput.trim());
+  };
+
+  const handleQuickAdd = (product, sourceEl) => {
+    const firstSize = product.sizes?.[0]?.name || 'A4';
+    const firstTier = product.sizes?.[0]?.tier || 'Standard';
+    addItem({
+      product,
+      size: firstSize,
+      tier: firstTier,
+      frame: 'No Frame',
+      quantity: 1,
     });
-    setSearchParams(params);
+    const thumb = optimizeCloudinaryUrl(
+      product.images?.[0]?.urls?.thumbnail || product.images?.[0]?.url || '',
+      'thumbnail'
+    );
+    flyToCart(sourceEl, thumb);
+    toast.success(`Added ${product.name} (${firstSize})`);
   };
 
-  const handlePageChange = (page) => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    handleFilterChange('page', page.toString());
+  const categoryLabel = getCategoryLabel(activeCategory);
+  const seoInfo = CATEGORY_SEO_MAP[activeCategory] || {
+    title: activeCategory
+      ? `${categoryLabel} Posters in Bangladesh | Archival 300 GSM Prints — VYBE`
+      : 'All Posters & Wall Art Catalog Bangladesh | VYBE',
+    description: activeCategory
+      ? `Browse ${categoryLabel} archival 300 GSM matte posters & framed wall art in Bangladesh. Fast 64-district Cash on Delivery, bKash & Nagad.`
+      : 'Explore 180+ archival wall art posters across 33 categories in Bangladesh — Anime, Football, F1, Cat Posters, Hyper Beast, Cars, Movies & Custom Prints.',
   };
 
-  const categoryLabels = {
-    'anime': 'Anime Posters', 'marvel': 'Marvel Posters', 'dc': 'DC & Batman Posters',
-    'football': 'Football Posters', 'football-motivational': 'Football Motivational Posters',
-    'cricket': 'Cricket Posters', 'f1': 'F1 Racing Posters', 'f1-motivational': 'F1 Motivational Posters',
-    'cars': 'Car Posters', 'sports-cars': 'Sports Car Posters', 'vintage-cars': 'Vintage Car Posters',
-    'muscle-cars': 'Muscle Car Posters', 'vector-cars': 'Vector Car Posters',
-    'bikes': 'Bike & Motorcycle Posters', 'music': 'Music Posters', 'tv-series': 'TV Series Posters',
-    'movies': 'Movie Posters', 'games': 'Gaming Posters', 'ufc': 'UFC & MMA Posters',
-    'nba': 'NBA Basketball Posters', 'motivational': 'Motivational Posters',
-    'abstract': 'Abstract Art Posters', 'minimalist': 'Minimalist Posters',
-    'nature': 'Nature Posters', 'vintage': 'Vintage Posters', 'modern': 'Modern Art Posters',
-    'cat-posters': 'Cat Posters', 'hyper-beast': 'Hyper Beast Posters',
-  };
-  const activeCategory = filters.category;
-  const activeSearch = filters.search;
-  const catLabel = categoryLabels[activeCategory] || (activeCategory ? activeCategory.replace(/-/g, ' ') + ' Posters' : '');
-  const pageTitle = activeCategory
-    ? `${catLabel} | Buy Online Bangladesh | VYBE`
-    : activeSearch
-      ? `"${activeSearch}" Posters | VYBE`
-      : 'All Posters & Wall Art Bangladesh | Anime, Marvel, Sports | VYBE';
-  const pageDesc = activeCategory
-    ? `Shop premium ${catLabel} in Bangladesh. Best prices, fast delivery. vybebd.store`
-    : activeSearch
-      ? `Search results for "${activeSearch}" posters at vybebd.store. Premium wall art Bangladesh.`
-      : 'Browse 180+ premium posters in Bangladesh — anime, marvel, football, cars, music and more. Fast delivery, secure checkout.';
-  const canonicalUrl = activeCategory
-    ? `https://vybebd.store/products?category=${activeCategory}`
-    : 'https://vybebd.store/products';
+  const canonicalPath = activeCategory
+    ? `/products?category=${encodeURIComponent(activeCategory)}`
+    : '/products';
 
-  return (
-    <>
-      <Helmet>
-        <title>{pageTitle}</title>
-        <meta name="description" content={pageDesc} />
-        <link rel="canonical" href={canonicalUrl} />
-        <meta property="og:title" content={pageTitle} />
-        <meta property="og:description" content={pageDesc} />
-        <meta property="og:url" content={canonicalUrl} />
-        <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="VYBE" />
-        <meta property="og:image" content="https://vybebd.store/og-image.jpg" />
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={pageTitle} />
-        <meta name="twitter:description" content={pageDesc} />
-        <meta name="twitter:image" content="https://vybebd.store/og-image.jpg" />
+  const jsonLd = useMemo(() => {
+    const breadcrumb = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://vybebd.store' },
+        { '@type': 'ListItem', position: 2, name: 'Catalog', item: 'https://vybebd.store/products' },
+        ...(activeCategory
+          ? [
+              {
+                '@type': 'ListItem',
+                position: 3,
+                name: categoryLabel,
+                item: `https://vybebd.store/products?category=${activeCategory}`,
+              },
+            ]
+          : []),
+      ],
+    };
 
-        {/* BreadcrumbList Schema */}
-        <script type="application/ld+json">{JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://vybebd.store' },
-            { '@type': 'ListItem', position: 2, name: activeCategory ? catLabel : 'All Posters', item: canonicalUrl },
-          ],
-        })}</script>
+    const collection = {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: seoInfo.title,
+      description: seoInfo.description,
+      url: `https://vybebd.store${canonicalPath}`,
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: products.length,
+        itemListElement: products.slice(0, 12).map((p, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          url: `https://vybebd.store/products/${p._id}`,
+          name: p.name,
+        })),
+      },
+    };
+    return [breadcrumb, collection];
+  }, [activeCategory, canonicalPath, categoryLabel, products, seoInfo.description, seoInfo.title]);
 
-        {/* CollectionPage Schema */}
-        <script type="application/ld+json">{JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'CollectionPage',
-          name: pageTitle,
-          description: pageDesc,
-          url: canonicalUrl,
-          isPartOf: { '@type': 'WebSite', name: 'VYBE', url: 'https://vybebd.store' },
-        })}</script>
-      </Helmet>
-      {/* Show full page loader on initial load */}
-      {initialLoad ? (
-        <LoadingStore text="Loading your collection" />
-      ) : (
-        <div className={`pt-28 pb-12 min-h-screen relative overflow-hidden ${darkMode
-            ? 'bg-gradient-to-b from-moon-night via-moon-midnight to-moon-night'
-            : 'bg-gradient-to-b from-blue-50 via-purple-50 to-pink-50'
-          }`}>
-          {/* Background Effects */}
-          <div className={`absolute inset-0 hieroglyph-overlay ${darkMode ? 'opacity-10' : 'opacity-5'}`}></div>
-          <div className={`absolute inset-0 animate-pulse-slow ${darkMode
-              ? 'bg-gradient-to-r from-moon-mystical/5 via-transparent to-moon-gold/5'
-              : 'bg-gradient-to-r from-purple-200/20 via-transparent to-pink-200/20'
-            }`}></div>
+  const activeChips = [
+    activeCategory && { key: 'category', label: `Category: ${categoryLabel}` },
+    activeSearch && { key: 'search', label: `Query: "${activeSearch}"` },
+    activeSize && { key: 'size', label: `Size: ${activeSize}` },
+    activeTag && { key: 'tag', label: `Tag: #${activeTag}` },
+    activeInStock && { key: 'inStock', label: 'In Stock Only' },
+    (activeMinPrice || activeMaxPrice) && {
+      key: 'price',
+      label: `৳${activeMinPrice || 0} – ৳${activeMaxPrice || '∞'}`,
+    },
+  ].filter(Boolean);
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            {/* Header Section */}
-            <motion.div
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center mb-12"
-            >
-              <motion.div
-                initial={{ scale: 0.9 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 0.5 }}
-              >
-                <h1 className={`text-6xl font-bold mb-4 animate-glow ${darkMode ? 'moon-gradient-text' : 'bg-gradient-to-r from-purple-600 via-pink-600 to-purple-600 bg-clip-text text-transparent'
-                  }`}>
-                  Mystical Collection
-                </h1>
-                <p className={`text-xl tracking-wide ${darkMode ? 'text-moon-silver/80' : 'text-gray-600'
-                  }`}>
-                  Discover Your Perfect Essence
-                </p>
-                <div className="flex items-center justify-center space-x-4 mt-6">
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-                  >
-                    <FiZap className={`w-6 h-6 ${darkMode ? 'text-moon-gold' : 'text-purple-600'}`} />
-                  </motion.div>
-                  <span className={`text-sm tracking-widest uppercase ${darkMode ? 'text-moon-silver/60' : 'text-gray-500'
-                    }`}>
-                    {products.length} Masterpieces Available
-                  </span>
-                  <motion.div
-                    animate={{ rotate: -360 }}
-                    transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-                  >
-                    <FiStar className={`w-6 h-6 ${darkMode ? 'text-moon-mystical' : 'text-pink-600'}`} />
-                  </motion.div>
-                </div>
-              </motion.div>
-            </motion.div>
-
-            {/* Filters - Moon Knight Style */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className={`mb-12 p-6 rounded-2xl border shadow-2xl relative group ${darkMode
-                  ? 'bg-moon-midnight border-moon-gold/20'
-                  : 'bg-white border-purple-200'
+  const FilterPanelContent = () => (
+    <div className="space-y-6">
+      {/* Categories */}
+      <div>
+        <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion font-semibold mb-3">
+          Categories ({ALL_CATEGORIES.length})
+        </p>
+        <div className="flex flex-wrap gap-1.5 max-h-[300px] overflow-y-auto pr-1">
+          <button
+            type="button"
+            onClick={() => {
+              updateFilter('category', '');
+              setMobileFilterOpen(false);
+            }}
+            className={`px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider border rounded-control cursor-pointer transition-colors ${
+              !activeCategory
+                ? 'bg-ink text-canvas border-ink'
+                : 'bg-canvas text-ink-secondary border-subtle hover:border-grid'
+            }`}
+          >
+            All Prints
+          </button>
+          {ALL_CATEGORIES.map((slug) => {
+            const selected = activeCategory === slug;
+            return (
+              <button
+                key={slug}
+                type="button"
+                onClick={() => {
+                  updateFilter('category', slug);
+                  setMobileFilterOpen(false);
+                }}
+                className={`px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider border rounded-control cursor-pointer transition-colors ${
+                  selected
+                    ? 'bg-vermilion text-white border-vermilion'
+                    : 'bg-canvas text-ink-secondary border-subtle hover:border-grid'
                 }`}
-            >
-              {/* Animated Background */}
-              <div className={`absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 ${darkMode
-                  ? 'bg-gradient-to-r from-moon-mystical/5 via-moon-gold/5 to-moon-mystical/5'
-                  : 'bg-gradient-to-r from-purple-100/50 via-pink-100/50 to-purple-100/50'
-                }`}></div>
+              >
+                {getCategoryLabel(slug)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 relative">
-                {/* Search - Server-side with debounced suggestions */}
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  className="relative group/search z-50"
-                >
-                  <FiSearch className={`absolute left-4 top-1/2 transform -translate-y-1/2 transition-all duration-300 w-5 h-5 ${filters.search
-                      ? (darkMode ? 'text-moon-gold' : 'text-purple-600')
-                      : (darkMode ? 'text-moon-gold/60' : 'text-purple-400')
-                    } ${filters.search ? 'scale-110' : 'group-hover/search:scale-110'
-                    }`} />
-                  <input
-                    type="text"
-                    placeholder="🔍 Search posters by name, category..."
-                    value={filters.search}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setFilters(prev => ({ ...prev, search: val }));
-                      fetchSuggestions(val);
-                      // Debounced auto-search: triggers after user stops typing for 500ms
-                      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                      if (val.trim()) {
-                        searchDebounceRef.current = setTimeout(() => {
-                          handleFilterChange('search', val);
-                        }, 500);
-                      } else {
-                        // If cleared, immediately reset
-                        handleFilterChange('search', '');
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        // Cancel debounce timer and search immediately
-                        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                        setShowSuggestions(false);
-                        handleFilterChange('search', filters.search);
-                      }
-                    }}
-                    onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                    className={`w-full pl-12 pr-12 py-3 border rounded-xl focus:outline-none focus:ring-2 transition-all duration-300 ${darkMode
-                        ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver placeholder-moon-silver/40 focus:border-moon-gold focus:ring-moon-gold/20'
-                        : 'bg-white border-purple-200 text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:ring-purple-200'
-                      }`}
-                  />
-                  {filters.search && (
-                    <motion.button
-                      initial={{ opacity: 0, scale: 0 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0 }}
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => { handleFilterChange('search', ''); setSearchSuggestions([]); }}
-                      className={`absolute right-3 top-1/2 transform -translate-y-1/2 p-1.5 rounded-lg transition-colors ${darkMode
-                          ? 'hover:bg-moon-gold/20 text-moon-gold'
-                          : 'hover:bg-purple-100 text-purple-600'
-                        }`}
-                    >
-                      <FiX className="w-4 h-4" />
-                    </motion.button>
-                  )}
-                  {/* Search Suggestions Dropdown */}
-                  {showSuggestions && searchSuggestions.length > 0 && (
-                    <div className={`absolute top-full left-0 right-0 mt-1 rounded-xl shadow-xl z-[100] max-h-72 overflow-y-auto border ${darkMode ? 'bg-moon-midnight border-moon-gold/30' : 'bg-white border-purple-200'
-                      }`}>
-                      {searchSuggestions.map((s) => (
-                        <button
-                          key={s._id}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setShowSuggestions(false);
-                            handleFilterChange('search', s.name);
-                          }}
-                          className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${darkMode ? 'hover:bg-moon-gold/10 text-moon-silver' : 'hover:bg-purple-50 text-gray-700'
-                            }`}
-                        >
-                          {s.thumbnail && (
-                            <img src={optimizeCloudinaryUrl(s.thumbnail, 120)} alt="" className="w-8 h-8 rounded object-cover" loading="lazy" decoding="async" />
-                          )}
-                          <div className="flex-1">
-                            <div className="text-sm font-medium">{cleanProductName(s.name)}</div>
-                            <div className={`text-xs ${darkMode ? 'text-moon-silver/50' : 'text-gray-400'}`}>{s.category}</div>
-                          </div>
-                          {s.basePrice && (
-                            <span className={`text-sm font-bold ${darkMode ? 'text-moon-gold' : 'text-purple-600'}`}>৳{s.basePrice}</span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </motion.div>
+      {/* Availability */}
+      <div className="border-t border-subtle pt-5">
+        <label className="flex items-center justify-between gap-3 cursor-pointer">
+          <span className="font-mono text-[11px] uppercase tracking-widest text-ink-muted font-semibold">
+            In Stock Only
+          </span>
+          <input
+            type="checkbox"
+            checked={activeInStock}
+            onChange={(e) => updateFilter('inStock', e.target.checked ? 'true' : '')}
+            className="w-4 h-4 accent-[#E10600] cursor-pointer"
+          />
+        </label>
+      </div>
 
-                {/* Category */}
-                <motion.div whileHover={{ scale: 1.02 }}>
-                  <select
-                    value={filters.category}
-                    onChange={(e) => handleFilterChange('category', e.target.value)}
-                    className={`w-full px-4 py-3 border rounded-xl focus:ring-2 transition-all duration-300 outline-none cursor-pointer ${darkMode
-                        ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:border-moon-gold focus:ring-moon-gold/20'
-                        : 'bg-white border-purple-200 text-gray-900 focus:border-purple-600 focus:ring-purple-200'
-                      }`}
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat.value} value={cat.value} className={darkMode ? 'bg-moon-midnight text-moon-silver' : 'bg-white text-gray-900'}>
-                        {cat.icon} {cat.label}
-                      </option>
-                    ))}
-                  </select>
-                </motion.div>
+      {/* Size Filter */}
+      <div className="border-t border-subtle pt-5">
+        <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-3">
+          Format / Size
+        </p>
+        <div className="grid grid-cols-3 gap-1.5">
+          {SIZE_FILTERS.map((sz) => {
+            const selected = activeSize === sz;
+            return (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => updateFilter('size', selected ? '' : sz)}
+                className={`min-h-[36px] font-mono text-xs border rounded-control cursor-pointer transition-colors ${
+                  selected
+                    ? 'bg-ink text-canvas border-ink'
+                    : 'bg-canvas text-ink border-subtle hover:border-grid'
+                }`}
+              >
+                {sz}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-                {/* Sort */}
-                <motion.div whileHover={{ scale: 1.02 }}>
-                  <select
-                    value={filters.sort}
-                    onChange={(e) => handleFilterChange('sort', e.target.value)}
-                    className={`w-full px-4 py-3 border rounded-xl focus:ring-2 transition-all duration-300 outline-none cursor-pointer ${darkMode
-                        ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:border-moon-gold focus:ring-moon-gold/20'
-                        : 'bg-white border-purple-200 text-gray-900 focus:border-purple-600 focus:ring-purple-200'
-                      }`}
-                  >
-                    <option value="mixed" className={darkMode ? 'bg-moon-midnight' : 'bg-white'}>🔀 Mixed / Recommended</option>
-                    <option value="-createdAt" className={darkMode ? 'bg-moon-midnight' : 'bg-white'}>🆕 Newest First</option>
-                    <option value="basePrice" className={darkMode ? 'bg-moon-midnight' : 'bg-white'}>💰 Price: Low to High</option>
-                    <option value="-basePrice" className={darkMode ? 'bg-moon-midnight' : 'bg-white'}>💎 Price: High to Low</option>
-                    <option value="-rating.average" className={darkMode ? 'bg-moon-midnight' : 'bg-white'}>⭐ Highest Rated</option>
-                    <option value="-sold" className={darkMode ? 'bg-moon-midnight' : 'bg-white'}>🔥 Trending</option>
-                  </select>
-                </motion.div>
+      {/* Price Bounds */}
+      <div className="border-t border-subtle pt-5">
+        <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-3">
+          Price Range (BDT)
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="number"
+            min="0"
+            placeholder="Min ৳"
+            aria-label="Minimum price"
+            value={minPriceDraft}
+            onChange={(e) => handlePriceDraft('minPrice', e.target.value)}
+            className="min-h-[40px] px-3 bg-canvas border border-subtle text-sm font-mono tabular-nums"
+          />
+          <input
+            type="number"
+            min="0"
+            placeholder="Max ৳"
+            aria-label="Maximum price"
+            value={maxPriceDraft}
+            onChange={(e) => handlePriceDraft('maxPrice', e.target.value)}
+            className="min-h-[40px] px-3 bg-canvas border border-subtle text-sm font-mono tabular-nums"
+          />
+        </div>
+      </div>
 
-                {/* Filter Toggle + Reset */}
-                <div className="flex gap-2">
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => setShowFilters(!showFilters)}
-                    className={`flex-1 px-4 py-3 border rounded-xl font-semibold transition-all duration-300 flex items-center justify-center gap-2 ${showFilters
-                        ? darkMode
-                          ? 'bg-moon-gold/20 border-moon-gold/50 text-moon-gold'
-                          : 'bg-purple-100 border-purple-400 text-purple-700'
-                        : darkMode
-                          ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver hover:border-moon-gold'
-                          : 'bg-white border-purple-200 text-gray-700 hover:border-purple-400'
-                      }`}
-                  >
-                    <FiFilter className="w-4 h-4" />
-                    Filters
-                  </motion.button>
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => {
-                      setFilters({
-                        category: '',
-                        search: '',
-                        tag: '',
-                        minPrice: '',
-                        maxPrice: '',
-                        inStock: '',
-                        sort: 'mixed',
-                        page: '1',
-                      });
-                      setSearchParams({});
-                    }}
-                    className={`px-4 py-3 border rounded-xl font-semibold transition-all duration-300 ${darkMode
-                        ? 'bg-gradient-to-r from-red-600/30 to-pink-600/30 hover:from-red-600/50 hover:to-pink-600/50 text-moon-silver border-red-500/30'
-                        : 'bg-gradient-to-r from-red-100 to-pink-100 hover:from-red-200 hover:to-pink-200 text-red-700 border-red-300'
-                      }`}
-                  >
-                    🔄
-                  </motion.button>
-                </div>
-              </div>
-
-              {/* ── Advanced Filters (collapsible) ── */}
-              {showFilters && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="mt-4 pt-4 border-t relative"
-                  style={{ borderColor: darkMode ? 'rgba(212,175,55,0.2)' : 'rgba(147,51,234,0.2)' }}
-                >
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {/* Price Range */}
-                    <div>
-                      <label className={`text-xs font-semibold mb-1.5 block ${darkMode ? 'text-moon-silver/70' : 'text-gray-500'}`}>
-                        💰 Price Range (৳)
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="number"
-                          placeholder="Min"
-                          value={filters.minPrice}
-                          onChange={(e) => handleFilterChange('minPrice', e.target.value)}
-                          className={`w-1/2 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 ${darkMode
-                              ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:ring-moon-gold/20'
-                              : 'bg-white border-purple-200 text-gray-900 focus:ring-purple-200'
-                            }`}
-                        />
-                        <input
-                          type="number"
-                          placeholder="Max"
-                          value={filters.maxPrice}
-                          onChange={(e) => handleFilterChange('maxPrice', e.target.value)}
-                          className={`w-1/2 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 ${darkMode
-                              ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:ring-moon-gold/20'
-                              : 'bg-white border-purple-200 text-gray-900 focus:ring-purple-200'
-                            }`}
-                        />
-                      </div>
-                    </div>
-
-                    {/* In Stock Toggle */}
-                    <div>
-                      <label className={`text-xs font-semibold mb-1.5 block ${darkMode ? 'text-moon-silver/70' : 'text-gray-500'}`}>
-                        📦 Availability
-                      </label>
-                      <button
-                        onClick={() => handleFilterChange('inStock', filters.inStock === 'true' ? '' : 'true')}
-                        className={`w-full px-4 py-2 border rounded-lg text-sm font-medium transition-all ${filters.inStock === 'true'
-                            ? darkMode
-                              ? 'bg-green-600/20 border-green-500/50 text-green-400'
-                              : 'bg-green-100 border-green-400 text-green-700'
-                            : darkMode
-                              ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver'
-                              : 'bg-white border-purple-200 text-gray-700'
-                          }`}
-                      >
-                        {filters.inStock === 'true' ? '✅ In Stock Only' : 'Show All'}
-                      </button>
-                    </div>
-
-                    {/* Active Filters Summary */}
-                    <div>
-                      <label className={`text-xs font-semibold mb-1.5 block ${darkMode ? 'text-moon-silver/70' : 'text-gray-500'}`}>
-                        Active Filters
-                      </label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {filters.category && (
-                          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${darkMode ? 'bg-moon-gold/20 text-moon-gold' : 'bg-purple-100 text-purple-700'
-                            }`}>
-                            {filters.category}
-                            <button
-                              onClick={() => handleFilterChange('category', '')}
-                              aria-label={`Remove ${filters.category} filter`}
-                              className="w-5 h-5 flex items-center justify-center rounded-full hover:opacity-70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-current ml-0.5"
-                            >
-                              <FiX className="w-3 h-3" />
-                            </button>
-                          </span>
-                        )}
-                        {filters.tag && (
-                          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${darkMode ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-700'
-                            }`}>
-                            #{filters.tag}
-                            <button
-                              onClick={() => handleFilterChange('tag', '')}
-                              aria-label={`Remove ${filters.tag} tag filter`}
-                              className="w-5 h-5 flex items-center justify-center rounded-full hover:opacity-70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-current ml-0.5"
-                            >
-                              <FiX className="w-3 h-3" />
-                            </button>
-                          </span>
-                        )}
-                        {(filters.minPrice || filters.maxPrice) && (
-                          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${darkMode ? 'bg-green-500/20 text-green-400' : 'bg-green-100 text-green-700'
-                            }`}>
-                            ৳{filters.minPrice || '0'}-{filters.maxPrice || '∞'}
-                            <button
-                              onClick={() => { handleFilterChange('minPrice', ''); setTimeout(() => handleFilterChange('maxPrice', ''), 50); }}
-                              aria-label="Remove price range filter"
-                              className="w-5 h-5 flex items-center justify-center rounded-full hover:opacity-70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-current ml-0.5"
-                            >
-                              <FiX className="w-3 h-3" />
-                            </button>
-                          </span>
-                        )}
-                        {!filters.category && !filters.tag && !filters.minPrice && !filters.maxPrice && (
-                          <span className={`text-xs ${darkMode ? 'text-moon-silver/40' : 'text-gray-400'}`}>No active filters</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Tag Pills (shown when a category is selected) */}
-                  {availableTags.length > 0 && (
-                    <div className="mt-3 pt-3 border-t" style={{ borderColor: darkMode ? 'rgba(212,175,55,0.1)' : 'rgba(147,51,234,0.1)' }}>
-                      <label className={`text-xs font-semibold mb-2 block ${darkMode ? 'text-moon-silver/70' : 'text-gray-500'}`}>
-                        Filter by Tag
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        {availableTags.slice(0, 15).map((t) => (
-                          <button
-                            key={t.tag}
-                            onClick={() => handleFilterChange('tag', filters.tag === t.tag ? '' : t.tag)}
-                            className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${filters.tag === t.tag
-                                ? darkMode
-                                  ? 'bg-moon-gold text-moon-night'
-                                  : 'bg-purple-600 text-white'
-                                : darkMode
-                                  ? 'bg-moon-night/50 border border-moon-gold/30 text-moon-silver hover:bg-moon-gold/20'
-                                  : 'bg-white border border-purple-200 text-gray-700 hover:bg-purple-50'
-                              }`}
-                          >
-                            {t.tag} <span className="opacity-60">({t.count})</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </motion.div>
-
-            {/* Products Grid */}
-            {loading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-                {[...Array(8)].map((_, i) => (
-                  <div
-                    key={i}
-                    className={`rounded-2xl aspect-[3/4] animate-pulse ${
-                      darkMode ? 'bg-white/5 border border-white/10' : 'bg-purple-100/50 border border-purple-200/50'
-                    }`}
-                  />
-                ))}
-              </div>
-            ) : products.length === 0 ? (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className={`text-center py-20 rounded-2xl border ${darkMode
-                    ? 'bg-moon-midnight/30 border-moon-gold/20'
-                    : 'bg-white/50 border-purple-200'
+      {/* Dynamic Category Tags — safely rendered strings */}
+      {availableTags.length > 0 && (
+        <div className="border-t border-subtle pt-5">
+          <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-3">
+            Tags
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {availableTags.slice(0, 14).map((item) => {
+              const selected = activeTag === item.tag;
+              return (
+                <button
+                  key={item.tag}
+                  type="button"
+                  onClick={() => updateFilter('tag', selected ? '' : item.tag)}
+                  className={`px-2.5 py-1 font-mono text-[11px] border rounded-control cursor-pointer ${
+                    selected
+                      ? 'bg-ink text-canvas border-ink'
+                      : 'bg-surface text-ink-secondary border-subtle hover:border-grid'
                   }`}
-              >
-                <FiPackage className={`w-20 h-20 mx-auto mb-4 animate-bounce ${darkMode ? 'text-moon-gold/40' : 'text-purple-300'
-                  }`} />
-                <p className={`text-3xl font-bold ${darkMode ? 'text-moon-silver/60' : 'text-gray-400'
-                  }`}>No Masterpieces Found</p>
-                <p className={`mt-2 ${darkMode ? 'text-moon-silver/40' : 'text-gray-400'
-                  }`}>Try adjusting your filters</p>
-              </motion.div>
-            ) : (
-              <SpotlightContainer>
-                <StaggerContainer className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 transform-gpu will-change-transform">
-                  {products.map((product, index) => {
-                    // Calculate the lowest price for display
-                    const standardSizes = (product.sizes || []).filter(s => (s.tier || 'Standard') === 'Standard');
-                    const lowestPrice = standardSizes.length > 0
-                      ? Math.min(...standardSizes.map(s => s.price))
-                      : product.basePrice;
-                    const lowestOriginal = standardSizes.length > 0
-                      ? (standardSizes.find(s => s.price === lowestPrice)?.originalPrice || Math.round(lowestPrice / 0.75))
-                      : (product.originalPrice || Math.round(lowestPrice / 0.75));
-
-                    const isWobbler = product.productType === 'wobbler' || product.category === 'solar-wobbler' || product.category === 'wobbler';
-                    const stock = typeof product.stock === 'number' ? product.stock : (isWobbler ? 0 : 100);
-                    const isOutOfStock = stock <= 0;
-
-                    return (
-                      <StaggerItem key={product._id}>
-                        <motion.div
-                          className="product-card-spotlight gpu-accelerated transform-gpu will-change-transform"
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.3, ease: 'easeOut' }}
-                        >
-                          <Link to={`/products/${product._id}`} className="block group">
-                            <div className={`overflow-hidden rounded-2xl sm:rounded-2xl h-full flex flex-col relative transition-all duration-300 ${darkMode
-                                ? 'bg-[#1a1a2e] border border-white/10 shadow-lg shadow-black/30'
-                                : 'bg-white border border-gray-100 shadow-md shadow-purple-100/40'
-                              } ${isOutOfStock ? 'opacity-85' : ''}`}>
-                              {/* Image Section */}
-                              <div className={`relative aspect-[3/4] overflow-hidden ${
-                                isWobbler ? (darkMode ? 'bg-amber-500/[0.04]' : 'bg-amber-50/60') : ''
-                              }`}>
-                                <picture>
-                                  {product.images[0]?.urls?.thumbnail && (
-                                    <source
-                                      srcSet={`${optimizeCloudinaryUrl(product.images[0].urls.thumbnail, 500)} 600w${product.images[0].urls?.medium ? `, ${optimizeCloudinaryUrl(product.images[0].urls.medium, 600)} 800w` : ''}`}
-                                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                                      type="image/webp"
-                                    />
-                                  )}
-                                  <img
-                                    src={optimizeCloudinaryUrl(product.images[0]?.urls?.thumbnail || product.images[0]?.url, 500) || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="500"%3E%3Crect fill="%230a0e27" width="400" height="500"/%3E%3Ctext fill="%23cbd5e1" x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="24"%3ENo Image%3C/text%3E%3C/svg%3E'}
-                                    alt={product.name}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className={`absolute inset-0 w-full h-full ${
-                                      isWobbler ? 'object-contain p-2.5 drop-shadow-md' : 'object-contain'
-                                    } transition-transform duration-500 ease-out ${
-                                      isOutOfStock ? 'grayscale-[35%]' : 'group-hover:scale-105'
-                                    }`}
-                                  />
-                                </picture>
-
-                                {/* Badges Container - Top Left */}
-                                <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 flex flex-col gap-1 z-10">
-                                  {isOutOfStock ? (
-                                    <span className="bg-red-600/90 text-white px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold shadow-md backdrop-blur-sm">
-                                      Out of Stock
-                                    </span>
-                                  ) : stock <= 5 ? (
-                                    <span className="bg-amber-500 text-black px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black shadow-md flex items-center gap-1">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" />
-                                      Only {stock} Left
-                                    </span>
-                                  ) : null}
-
-                                  {isWobbler && (
-                                    <span className="bg-amber-500/20 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold backdrop-blur-md">
-                                      ☀️ Kinetic
-                                    </span>
-                                  )}
-
-                                  {product.customizable && !isOutOfStock && (
-                                    <motion.span
-                                      initial={{ scale: 0 }}
-                                      animate={{ scale: 1 }}
-                                      className={`text-white px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold shadow-lg ${darkMode
-                                          ? 'bg-gradient-to-r from-moon-mystical to-moon-gold'
-                                          : 'bg-gradient-to-r from-purple-600 to-pink-600'
-                                        }`}
-                                    >
-                                      ⚡ Custom
-                                    </motion.span>
-                                  )}
-                                </div>
-
-                                {/* -25% Discount Badge - Top Right */}
-                                {!isOutOfStock && (
-                                  <motion.div
-                                    initial={{ scale: 0, rotate: -15 }}
-                                    animate={{ scale: 1, rotate: 0 }}
-                                    transition={{ type: 'spring', stiffness: 260, damping: 14, delay: index * 0.05 }}
-                                    className="absolute top-2 right-2 sm:top-3 sm:right-3 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-black bg-gradient-to-r from-pink-500 to-orange-400 text-white shadow-lg shadow-pink-500/40 z-10"
-                                  >
-                                    -25%
-                                  </motion.div>
-                                )}
-
-                                {/* Hover Overlay - Desktop only */}
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-out flex items-end justify-center pb-4 hidden sm:flex">
-                                  <motion.span
-                                    initial={{ y: 20, opacity: 0 }}
-                                    whileInView={{ y: 0, opacity: 1 }}
-                                    className="font-bold text-sm tracking-wider text-white drop-shadow-lg"
-                                  >
-                                    {isOutOfStock ? 'View Details' : 'View Details →'}
-                                  </motion.span>
-                                </div>
-                              </div>
-
-                              {/* Product Info Section */}
-                              <div className={`p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between ${darkMode ? 'border-t border-white/5' : 'border-t border-gray-50'
-                                }`}>
-                                <div>
-                                  <h3 className={`font-bold text-[11px] sm:text-[13px] leading-snug line-clamp-1 mb-1 uppercase tracking-wide ${darkMode ? 'text-white/90' : 'text-gray-900'
-                                    }`}>
-                                    {cleanProductName(product.name)}
-                                  </h3>
-
-                                  {/* Available Stocks Indicator */}
-                                  <div className="flex items-center gap-1.5 mb-2">
-                                    {isOutOfStock ? (
-                                      <span className="text-[10px] sm:text-[11px] font-semibold text-red-500 flex items-center gap-1">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                                        Out of Stock
-                                      </span>
-                                    ) : stock <= 5 ? (
-                                      <span className="text-[10px] sm:text-[11px] font-bold text-amber-500 dark:text-amber-400 flex items-center gap-1">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                        Only {stock} available
-                                      </span>
-                                    ) : (
-                                      <span className={`text-[10px] sm:text-[11px] font-medium flex items-center gap-1 ${
-                                        darkMode ? 'text-emerald-400' : 'text-emerald-600'
-                                      }`}>
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                        {stock} in stock
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="flex flex-col gap-0.5 mt-auto">
-                                  <span className={`text-base sm:text-lg font-black ${
-                                    isOutOfStock
-                                      ? 'text-gray-400'
-                                      : darkMode
-                                      ? 'text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-purple-400'
-                                      : 'text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600'
-                                  }`}>
-                                    ৳{lowestPrice}
-                                  </span>
-                                  <span className={`text-[10px] sm:text-xs line-through ${darkMode ? 'text-white/25' : 'text-gray-400'
-                                    }`}>
-                                    ৳{lowestOriginal}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </Link>
-                        </motion.div>
-                      </StaggerItem>
-                    );
-                  })}
-                </StaggerContainer>
-              </SpotlightContainer>
-            )}
-
-            {/* Pagination Controls */}
-            {!loading && products.length > 0 && pagination.totalPages > 1 && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-12 flex flex-col items-center gap-6"
-              >
-                {/* Page Info */}
-                <div className={`text-center ${darkMode ? 'text-moon-silver' : 'text-gray-600'}`}>
-                  <p className="text-sm font-medium">
-                    Showing <span className={`font-bold ${darkMode ? 'text-moon-gold' : 'text-purple-600'}`}>
-                      {((pagination.currentPage - 1) * pagination.itemsPerPage) + 1}
-                    </span> to <span className={`font-bold ${darkMode ? 'text-moon-gold' : 'text-purple-600'}`}>
-                      {Math.min(pagination.currentPage * pagination.itemsPerPage, pagination.totalItems)}
-                    </span> of <span className={`font-bold ${darkMode ? 'text-moon-gold' : 'text-purple-600'}`}>
-                      {pagination.totalItems}
-                    </span> products
-                  </p>
-                </div>
-
-                {/* Pagination Buttons */}
-                <div className="flex items-center gap-2 flex-wrap justify-center">
-                  {/* Previous Button */}
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => handlePageChange(pagination.currentPage - 1)}
-                    disabled={pagination.currentPage === 1}
-                    className={`px-4 py-2 rounded-lg font-semibold transition-all duration-300 ${pagination.currentPage === 1
-                        ? darkMode
-                          ? 'bg-moon-midnight/30 text-moon-silver/30 cursor-not-allowed'
-                          : 'bg-gray-100 text-gray-300 cursor-not-allowed'
-                        : darkMode
-                          ? 'bg-moon-midnight border border-moon-gold/30 text-moon-gold hover:bg-moon-gold hover:text-moon-night'
-                          : 'bg-white border-2 border-purple-600 text-purple-600 hover:bg-purple-600 hover:text-white'
-                      }`}
-                  >
-                    ← Previous
-                  </motion.button>
-
-                  {/* Page Numbers */}
-                  <div className="flex items-center gap-2">
-                    {(() => {
-                      const pages = [];
-                      const maxVisible = 7;
-                      let startPage = Math.max(1, pagination.currentPage - Math.floor(maxVisible / 2));
-                      let endPage = Math.min(pagination.totalPages, startPage + maxVisible - 1);
-
-                      if (endPage - startPage + 1 < maxVisible) {
-                        startPage = Math.max(1, endPage - maxVisible + 1);
-                      }
-
-                      // First page
-                      if (startPage > 1) {
-                        pages.push(
-                          <motion.button
-                            key={1}
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => handlePageChange(1)}
-                            className={`w-10 h-10 rounded-lg font-bold transition-all duration-300 ${darkMode
-                                ? 'bg-moon-midnight border border-moon-gold/30 text-moon-silver hover:bg-moon-gold hover:text-moon-night'
-                                : 'bg-white border-2 border-purple-200 text-gray-700 hover:border-purple-600 hover:text-purple-600'
-                              }`}
-                          >
-                            1
-                          </motion.button>
-                        );
-                        if (startPage > 2) {
-                          pages.push(
-                            <span key="dots1" className={darkMode ? 'text-moon-silver' : 'text-gray-400'}>
-                              ...
-                            </span>
-                          );
-                        }
-                      }
-
-                      // Page numbers
-                      for (let i = startPage; i <= endPage; i++) {
-                        pages.push(
-                          <motion.button
-                            key={i}
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => handlePageChange(i)}
-                            className={`w-10 h-10 rounded-lg font-bold transition-all duration-300 ${pagination.currentPage === i
-                                ? darkMode
-                                  ? 'bg-moon-gold text-moon-night shadow-lg shadow-moon-gold/50'
-                                  : 'bg-purple-600 text-white shadow-lg shadow-purple-500/50'
-                                : darkMode
-                                  ? 'bg-moon-midnight border border-moon-gold/30 text-moon-silver hover:bg-moon-gold hover:text-moon-night'
-                                  : 'bg-white border-2 border-purple-200 text-gray-700 hover:border-purple-600 hover:text-purple-600'
-                              }`}
-                          >
-                            {i}
-                          </motion.button>
-                        );
-                      }
-
-                      // Last page
-                      if (endPage < pagination.totalPages) {
-                        if (endPage < pagination.totalPages - 1) {
-                          pages.push(
-                            <span key="dots2" className={darkMode ? 'text-moon-silver' : 'text-gray-400'}>
-                              ...
-                            </span>
-                          );
-                        }
-                        pages.push(
-                          <motion.button
-                            key={pagination.totalPages}
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => handlePageChange(pagination.totalPages)}
-                            className={`w-10 h-10 rounded-lg font-bold transition-all duration-300 ${darkMode
-                                ? 'bg-moon-midnight border border-moon-gold/30 text-moon-silver hover:bg-moon-gold hover:text-moon-night'
-                                : 'bg-white border-2 border-purple-200 text-gray-700 hover:border-purple-600 hover:text-purple-600'
-                              }`}
-                          >
-                            {pagination.totalPages}
-                          </motion.button>
-                        );
-                      }
-
-                      return pages;
-                    })()}
-                  </div>
-
-                  {/* Next Button */}
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => handlePageChange(pagination.currentPage + 1)}
-                    disabled={pagination.currentPage === pagination.totalPages}
-                    className={`px-4 py-2 rounded-lg font-semibold transition-all duration-300 ${pagination.currentPage === pagination.totalPages
-                        ? darkMode
-                          ? 'bg-moon-midnight/30 text-moon-silver/30 cursor-not-allowed'
-                          : 'bg-gray-100 text-gray-300 cursor-not-allowed'
-                        : darkMode
-                          ? 'bg-moon-midnight border border-moon-gold/30 text-moon-gold hover:bg-moon-gold hover:text-moon-night'
-                          : 'bg-white border-2 border-purple-600 text-purple-600 hover:bg-purple-600 hover:text-white'
-                      }`}
-                  >
-                    Next →
-                  </motion.button>
-                </div>
-              </motion.div>
-            )}
+                >
+                  #{item.tag}
+                  {item.count ? ` (${item.count})` : ''}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
+
+      {activeChips.length > 0 && (
+        <Button variant="secondary" onClick={resetAllFilters} className="w-full">
+          <LuRotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Reset All Filters</span>
+        </Button>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <SEOHead
+        title={seoInfo.title}
+        description={seoInfo.description}
+        canonicalPath={canonicalPath}
+        jsonLd={jsonLd}
+      />
+
+      <div className="min-h-screen bg-canvas text-ink border-b border-grid">
+        <div className="max-w-rail mx-auto border-x border-subtle">
+          <div className="p-6 sm:p-10 border-b border-grid bg-surface relative">
+            <RegistrationCrosshair position="top-left" accent />
+
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-2">
+                  CATALOG ARCHIVE · {pagination.totalItems || products.length} EDITIONS
+                </p>
+                <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-ink">
+                  {activeCategory ? categoryLabel : 'All Wall Art & Prints'}
+                </h1>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto">
+                <form onSubmit={handleSearchSubmit} className="relative flex-1 sm:w-72">
+                  <LuSearch
+                    className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchInput}
+                    onChange={(e) => handleSearchInput(e.target.value)}
+                    onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
+                    placeholder="Search prints, artists, teams..."
+                    aria-label="Search catalog"
+                    className="w-full min-h-[44px] pl-10 pr-4 bg-canvas border border-grid text-sm text-ink placeholder:text-ink-muted rounded-control"
+                  />
+                  {showSuggestions && suggestions.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1 bg-elevated border border-grid shadow-frame z-30 divide-y divide-subtle">
+                      {suggestions.slice(0, 5).map((item, i) => {
+                        const text = typeof item === 'string' ? item : item.name;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onMouseDown={() => {
+                              setSearchInput(text);
+                              setShowSuggestions(false);
+                              updateFilter('search', text);
+                            }}
+                            className="w-full text-left px-3.5 py-2.5 text-sm hover:bg-surface cursor-pointer"
+                          >
+                            {text}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </form>
+
+                <select
+                  value={activeSort}
+                  onChange={(e) => updateFilter('sort', e.target.value)}
+                  aria-label="Sort products"
+                  className="min-h-[44px] px-3.5 bg-canvas border border-grid text-sm font-mono rounded-control cursor-pointer"
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setDesktopRailOpen((v) => !v)}
+                  className="hidden lg:inline-flex min-h-[44px] px-3.5 bg-canvas border border-grid hover:bg-ink hover:text-canvas items-center gap-2 font-mono text-xs uppercase tracking-wider cursor-pointer transition-colors"
+                >
+                  {desktopRailOpen ? (
+                    <LuPanelLeftClose className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <LuPanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>Filters</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileFilterOpen(true)}
+                  className="lg:hidden min-h-[44px] px-4 bg-ink text-canvas inline-flex items-center justify-center gap-2 font-mono text-xs uppercase tracking-wider cursor-pointer"
+                >
+                  <LuFilter className="w-4 h-4" aria-hidden="true" />
+                  <span>Filter ({activeChips.length})</span>
+                </button>
+              </div>
+            </div>
+
+            {activeChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-subtle">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mr-1">
+                  Active:
+                </span>
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => {
+                      if (chip.key === 'price') {
+                        setMinPriceDraft('');
+                        setMaxPriceDraft('');
+                        const next = new URLSearchParams(searchParams);
+                        next.delete('minPrice');
+                        next.delete('maxPrice');
+                        setSearchParams(next);
+                      } else {
+                        updateFilter(chip.key, '');
+                      }
+                    }}
+                    className="min-h-[32px] px-2.5 py-1 bg-canvas border border-grid font-mono text-xs inline-flex items-center gap-1.5 hover:border-vermilion cursor-pointer"
+                  >
+                    <span>{chip.label}</span>
+                    <LuX className="w-3.5 h-3.5 text-vermilion" aria-hidden="true" />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="font-mono text-xs uppercase tracking-wider text-vermilion underline ml-2 cursor-pointer"
+                >
+                  Clear All
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            {desktopRailOpen && (
+              <aside
+                aria-label="Catalog filters"
+                className="hidden lg:block lg:col-span-3 p-6 border-r border-subtle bg-surface/40"
+              >
+                <div className="sticky top-24">
+                  <FilterPanelContent />
+                </div>
+              </aside>
+            )}
+
+            <div className={desktopRailOpen ? 'lg:col-span-9 p-4 sm:p-6' : 'lg:col-span-12 p-4 sm:p-6'}>
+              {loading ? (
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <PosterSkeletonCard key={idx} />
+                  ))}
+                </div>
+              ) : products.length === 0 ? (
+                <div className="border border-subtle bg-surface p-10 sm:p-16 text-center max-w-xl mx-auto my-8">
+                  <p className="font-mono text-xs uppercase tracking-widest text-vermilion mb-2">
+                    0 RESULTS IN ARCHIVE
+                  </p>
+                  <h2 className="font-display text-2xl font-bold text-ink mb-2">
+                    No prints matched your current filter
+                  </h2>
+                  <p className="text-sm text-ink-secondary mb-6">
+                    Reset your filters or explore trending Anime, Football, and Cat Posters drops.
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <Button variant="primary" onClick={resetAllFilters}>
+                      Reset Filters
+                    </Button>
+                    <Link
+                      to="/customize"
+                      className="min-h-[44px] px-5 py-2.5 border border-grid font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center"
+                    >
+                      Order Custom Print
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div
+                    className={`grid grid-cols-2 ${
+                      desktopRailOpen ? 'md:grid-cols-3' : 'md:grid-cols-4'
+                    } gap-3 sm:gap-5`}
+                  >
+                    {products.map((product, idx) => (
+                      <PosterCard3D
+                        key={product._id}
+                        product={product}
+                        index={(activePage - 1) * 12 + idx}
+                        onQuickAdd={handleQuickAdd}
+                      />
+                    ))}
+                  </div>
+
+                  {pagination.totalPages > 1 && (
+                    <div className="mt-10 pt-6 border-t border-subtle flex items-center justify-between gap-4">
+                      <span className="font-mono text-xs text-ink-muted tabular-nums">
+                        PAGE {pagination.currentPage} OF {pagination.totalPages}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={pagination.currentPage <= 1}
+                          onClick={() => updateFilter('page', pagination.currentPage - 1)}
+                        >
+                          <LuChevronLeft className="w-4 h-4" aria-hidden="true" />
+                          <span>Prev</span>
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={pagination.currentPage >= pagination.totalPages}
+                          onClick={() => updateFilter('page', pagination.currentPage + 1)}
+                        >
+                          <span>Next</span>
+                          <LuChevronRight className="w-4 h-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Drawer
+        open={mobileFilterOpen}
+        onClose={() => setMobileFilterOpen(false)}
+        title="Filter Archive"
+        subtitle="33 Categories · Formats · Price"
+        side="left"
+      >
+        <FilterPanelContent />
+      </Drawer>
     </>
   );
 }

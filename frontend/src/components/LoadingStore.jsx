@@ -1,63 +1,17 @@
 import './LoadingStore.css';
 
-/**
- * LoadingStore - Lightweight, hardware-accelerated branded loader
- * Zero network assets (replaces legacy 20MB MP4 video).
- */
-export default function LoadingStore({ text = "Loading your experience..." }) {
+export default function LoadingStore({ text = 'Loading exhibition...' }) {
   return (
-    <div className="loading-store-wrapper" role="status" aria-label={text}>
-      <div className="loading-store-content">
-        <div className="loading-store-spinner-box">
-          {/* Ambient Glow */}
-          <div className="loading-store-glow" />
-          
-          {/* SVG Dual-Ring Spinner */}
-          <svg
-            className="loading-store-svg"
-            viewBox="0 0 100 100"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <defs>
-              <linearGradient id="vybeLoaderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#8b5cf6" />
-                <stop offset="50%" stopColor="#d946ef" />
-                <stop offset="100%" stopColor="#f43f5e" />
-              </linearGradient>
-            </defs>
-
-            {/* Background Track */}
-            <circle
-              cx="50"
-              cy="50"
-              r="40"
-              stroke="rgba(255, 255, 255, 0.08)"
-              strokeWidth="4"
-            />
-
-            {/* Spinning Gradient Arc */}
-            <circle
-              className="loading-store-arc"
-              cx="50"
-              cy="50"
-              r="40"
-              stroke="url(#vybeLoaderGrad)"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeDasharray="180 80"
-            />
-          </svg>
-
-          {/* Center Brand Monogram */}
-          <div className="loading-store-center">
-            <span className="loading-store-brand">V</span>
-          </div>
-        </div>
-
-        <p className="loading-store-text">{text}</p>
+    <div
+      className="min-h-[60vh] flex flex-col items-center justify-center bg-canvas text-ink px-4"
+      role="status"
+      aria-label={text}
+    >
+      <div className="w-14 h-14 border border-grid flex items-center justify-center relative mb-4 bg-surface">
+        <span className="font-display font-bold text-xl tracking-tight">V</span>
+        <span className="loading-store-bar" aria-hidden="true" />
       </div>
+      <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">{text}</p>
     </div>
   );
 }
-

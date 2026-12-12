@@ -1,34 +1,41 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
-import { motion, AnimatePresence } from 'framer-motion';
-import { FiShoppingCart, FiHeart, FiStar, FiX, FiZoomIn, FiImage, FiSun, FiTag, FiInfo, FiAlertTriangle, FiCheck, FiAlertCircle, FiCheckCircle, FiHome } from 'react-icons/fi';
+import {
+  LuShoppingBag,
+  LuZap,
+  LuStar,
+  LuZoomIn,
+  LuChevronDown,
+  LuLayers,
+  LuSun,
+  LuTruck,
+  LuShieldCheck,
+  LuRotateCw,
+  LuCheck,
+} from 'react-icons/lu';
 import { productsAPI, cartAPI } from '../api';
 import { useAuthStore, useCartStore } from '../store';
-import { ScrollReveal } from '../components/PageTransition';
+import { useMotionSafe, useFlyToCart } from '../motion';
+import SEOHead from '../components/SEOHead';
 import LoadingStore from '../components/LoadingStore';
-import { HeartButton } from '../components/AnimatedIcon';
-import MagneticButton from '../components/MagneticButton';
-import { TrustBanner } from '../components/TrustBadges';
 import StickyAddToCart from '../components/StickyAddToCart';
-import WobblerExtras from '../components/WobblerExtras';
 import CompleteYourSpace from '../components/CompleteYourSpace';
+import WobblerExtras from '../components/WobblerExtras';
+import Modal from '../components/ui/Modal';
+import Button from '../components/ui/Button';
+import RegistrationCrosshair from '../components/ui/RegistrationCrosshair';
 import toast from 'react-hot-toast';
 import { trackViewContent, trackAddToCart as pixelTrackAddToCart } from '../utils/metaPixel';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import { getCategoryLabel } from '../constants/categories';
 
-// ── Product UI Configuration (module-level) ───────────────────────────────────────
-// Controls which variation selectors appear in ProductDetail based on product type.
-// To add a new product type in the future, add one key here — zero other changes needed.
 const PRODUCT_UI_CONFIG = {
   poster: {
     showTierSelector: true,
     showSizeSelector: true,
     showFrameSelector: true,
     sizeRequired: true,
-    sizeLabel: 'Select Size',
-    sizeHint: 'Tip: Select your preferred poster size to see the price',
-    showCustomizeButton: true,
+    sizeLabel: 'Select Print Format',
   },
   'home-decor': {
     showTierSelector: false,
@@ -36,193 +43,90 @@ const PRODUCT_UI_CONFIG = {
     showFrameSelector: false,
     sizeRequired: true,
     sizeLabel: 'Select Option',
-    sizeHint: 'Choose your preferred size or variant',
-    showCustomizeButton: false,
   },
   wobbler: {
     showTierSelector: false,
     showSizeSelector: false,
     showFrameSelector: false,
-    sizeRequired: false, // single SKU — no size selection needed
+    sizeRequired: false,
     sizeLabel: null,
-    sizeHint: null,
-    showCustomizeButton: false,
   },
 };
+
+const FRAME_BEZELS = [
+  { id: 'No Frame', label: 'No Frame', borderStyle: 'border border-grid/20 p-0', swatch: 'transparent' },
+  { id: 'Black', label: 'Black', borderStyle: 'border-[12px] border-[#111111] p-3 bg-white', swatch: '#111111' },
+  { id: 'White', label: 'White', borderStyle: 'border-[12px] border-[#F0EFEA] p-3 bg-white', swatch: '#F0EFEA' },
+  { id: 'Woody', label: 'Woody', borderStyle: 'border-[12px] border-[#8B5E3C] p-3 bg-[#FAF8F4]', swatch: '#8B5E3C' },
+];
+
+const ROOM_WALLS = [
+  { id: 'minimal', label: 'Minimal White', bg: 'bg-[#F5F5F4] text-[#111111]' },
+  { id: 'concrete', label: 'Charcoal Concrete', bg: 'bg-[#1C1C20] text-[#F5F5F2]' },
+  { id: 'oak', label: 'Warm Sand', bg: 'bg-[#EBE4D8] text-[#111111]' },
+];
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuthStore();
+  const addToCart = useCartStore((state) => state.addItem);
+  const flyToCart = useFlyToCart();
+  const { allow3D } = useMotionSafe();
+
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedTier, setSelectedTier] = useState('Standard');
   const [selectedSize, setSelectedSize] = useState('');
-  const [selectedFrame, setSelectedFrame] = useState('');
+  const [selectedFrame, setSelectedFrame] = useState('No Frame');
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [wallTheme, setWallTheme] = useState(ROOM_WALLS[0]);
+  const [showBackSpec, setShowBackSpec] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
-  const [isAdded, setIsAdded] = useState(false);
-  const [darkMode, setDarkMode] = useState(false); // Default to light theme
-  const priceRef = useRef(null); // For StickyAddToCart IntersectionObserver
-  const { isAuthenticated } = useAuthStore();
-  const addToCart = useCartStore((state) => state.addItem);
+  const [specOpen, setSpecOpen] = useState(true);
+
+  const stageRef = useRef(null);
+  const priceRef = useRef(null);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    setDarkMode(savedTheme === 'dark');
-
-    const handleThemeChange = () => {
-      const currentTheme = localStorage.getItem('theme');
-      setDarkMode(currentTheme === 'dark');
-    };
-
-    window.addEventListener('storage', handleThemeChange);
-    window.addEventListener('themeChange', handleThemeChange);
-
-    return () => {
-      window.removeEventListener('storage', handleThemeChange);
-      window.removeEventListener('themeChange', handleThemeChange);
-    };
-  }, []);
-
-  useEffect(() => {
-    fetchProduct();
-  }, [id]);
-
-  const fetchProduct = async () => {
-    try {
-      const response = await productsAPI.getOne(id);
-      const productData = response.data || response;
-      setProduct(productData);
-      // Meta Pixel ViewContent + server CAPI/analytics relay
-      trackViewContent(productData);
-    } catch (error) {
-      toast.error('Product not found');
-      navigate('/products');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAddToCart = async () => {
-    // Defensive check for product
-    if (!product) {
-      toast.error('Product not found');
-      return;
-    }
-
-    // For products that don't require size (wobbler), skip size validation
-    const needsSize = (PRODUCT_UI_CONFIG[product?.productType] || PRODUCT_UI_CONFIG.poster).sizeRequired;
-    if (needsSize && !selectedSize) {
-      toast.error('Please select a size');
-      return;
-    }
-
-    try {
-      // Always add to local cart first for immediate feedback
-      addToCart({
-        product,
-        quantity,
-        size: selectedSize || 'Standard',
-        tier: selectedTier,
-        frame: selectedFrame || 'No Frame',
-        _id: Date.now().toString(),
-      });
-
-      // Meta Pixel AddToCart + server CAPI/analytics relay (debounce-guarded, exact variant price)
-      pixelTrackAddToCart(product, quantity, currentPrice);
-
-      toast.success(<span><FiCheckCircle className="inline mr-2" /> Added to cart!</span>);
-
-      // Then sync with backend if authenticated (don't block on this)
-      if (isAuthenticated) {
-        const cartItem = {
-          productId: product._id,
-          quantity,
-          size: selectedSize,
-          tier: selectedTier,
-          frame: selectedFrame || 'No Frame',
-        };
-
-        try {
-          await cartAPI.add(cartItem);
-        } catch (apiError) {
-          console.warn('Failed to sync with backend, but item is in local cart:', apiError);
-          // Don't show error to user - local cart is updated successfully
+    let active = true;
+    setLoading(true);
+    productsAPI
+      .getOne(id)
+      .then((res) => {
+        if (!active) return;
+        const productData = res.data || res;
+        setProduct(productData);
+        // Default select first available size (excluding discontinued A2/A1)
+        if (Array.isArray(productData.sizes) && productData.sizes.length > 0) {
+          const allowed = productData.sizes.filter((s) => s.name !== 'A2' && s.name !== 'A1');
+          const first = allowed[0] || productData.sizes[0];
+          if (first) setSelectedSize(first.name);
         }
-      }
-    } catch (error) {
-      console.error('Failed to add to cart:', error);
-      toast.error(<span><FiAlertCircle className="inline mr-2" /> Failed to add to cart</span>);
-    }
-  };
+        trackViewContent(productData);
+      })
+      .catch(() => {
+        toast.error('Product not found');
+        navigate('/products');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, navigate]);
 
-  /**
-   * Buy Now - Add to cart and go directly to checkout
-   * Skips the cart page for faster purchase flow
-   * For single-SKU products (wobbler, sizeRequired=false), skips size selection.
-   */
-  const handleBuyNow = () => {
-    const needsSize = (PRODUCT_UI_CONFIG[product?.productType] || PRODUCT_UI_CONFIG.poster).sizeRequired;
-    if (needsSize && !selectedSize) {
-      toast.error('Please select a size first');
-      return;
-    }
-
-    const isWobbler = product?.productType === 'wobbler';
-
-    // Build a descriptive label
-    const productLabel = isWobbler
-      ? product.name
-      : selectedTier && selectedTier !== 'Standard'
-        ? `${product.name} – ${selectedSize} (${selectedTier})`
-        : `${product.name} – ${selectedSize}`;
-
-    const qs = new URLSearchParams({
-      productId: product._id,
-      name:      productLabel,
-      price:     String(currentPrice),
-      qty:       String(quantity),
-      size:      selectedSize || 'Standard',
-      frame:     selectedFrame || 'No Frame',
-    });
-
-    const buyNowImageUrl =
-      product.images?.[selectedImage]?.urls?.large ||
-      product.images?.[selectedImage]?.urls?.medium ||
-      product.images?.[selectedImage]?.url ||
-      product.images?.[0]?.urls?.large ||
-      product.images?.[0]?.urls?.medium ||
-      product.images?.[0]?.url ||
-      '';
-
-    if (buyNowImageUrl) qs.set('image', buyNowImageUrl);
-
-    navigate(`/quick-checkout?${qs.toString()}`);
-  };
-
-  if (loading) {
-    return <LoadingStore text="Loading product details" />;
-  }
-
+  if (loading) return <LoadingStore text="Loading exhibition plate..." />;
   if (!product) return null;
 
   const uiConfig = PRODUCT_UI_CONFIG[product.productType] || PRODUCT_UI_CONFIG.poster;
   const isWobbler = product.productType === 'wobbler';
-  const isHomeDecor = product.productType === 'home-decor' || product.productType === 'wobbler';
+  const isHomeDecor = product.productType === 'home-decor' || isWobbler;
 
-  const productImageUrl = product.images?.[0]?.urls?.large || product.images?.[0]?.urls?.medium || product.images?.[0]?.url;
-  const productUrl = `https://vybebd.store/products/${product._id}`;
-
-  // SEO description — product-type-aware
-  const productDesc = isWobbler
-    ? `Buy ${product.name} in Bangladesh. Solar-powered kinetic wobbler — no batteries, just light. Fast delivery, secure checkout at vybebd.store.`
-    : isHomeDecor
-    ? `Buy ${product.name} in Bangladesh. ${(product.shortDescription || product.description || '').slice(0, 130)}. Fast delivery, secure checkout at vybebd.store`
-    : `Buy ${product.name} poster in Bangladesh. ${(product.description || '').slice(0, 130)}. Fast delivery, secure checkout at vybebd.store`;
-
-  // Guard: only compute size/tier pricing if product has a sizes array
   const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0;
+  const premiumMarkup = { A5: 100, A4: 150, A3: 200 };
 
   const currentStdVariant = hasSizes
     ? product.sizes.find((s) => s.name === selectedSize && (s.tier || 'Standard') === 'Standard')
@@ -230,690 +134,657 @@ export default function ProductDetail() {
   const currentPremVariant = hasSizes
     ? product.sizes.find((s) => s.name === selectedSize && s.tier === 'Premium')
     : null;
-  const currentVariant = selectedTier === 'Premium'
-    ? currentPremVariant || (currentStdVariant ? {
-        ...currentStdVariant,
-        price: currentStdVariant.price + (({ A5: 100, A4: 150, A3: 200 })[selectedSize] || 100),
-      } : null)
-    : currentStdVariant;
-  const currentPrice = currentVariant?.price || product.basePrice;
-  const currentOriginalPrice =
-    currentVariant?.originalPrice || product.originalPrice || Math.round(currentPrice / 0.75);
+  const currentVariant =
+    selectedTier === 'Premium'
+      ? currentPremVariant ||
+        (currentStdVariant
+          ? {
+              ...currentStdVariant,
+              price: currentStdVariant.price + (premiumMarkup[selectedSize] || 100),
+            }
+          : null)
+      : currentStdVariant;
 
-  const uniqueAvailableSizes = hasSizes ? Array.from(new Set(product.sizes.map((s) => s.name))) : [];
-  const premiumMarkup = { A5: 100, A4: 150, A3: 200 };
+  const currentPrice = Number(currentVariant?.price || product.basePrice || 0);
+  const currentOriginalPrice = Number(
+    currentVariant?.originalPrice || product.originalPrice || Math.round(currentPrice / 0.75)
+  );
+  const discountPct =
+    currentOriginalPrice > currentPrice && currentPrice > 0
+      ? Math.round(((currentOriginalPrice - currentPrice) / currentOriginalPrice) * 100)
+      : 0;
 
+  const uniqueSizes = hasSizes
+    ? Array.from(new Set(product.sizes.filter((s) => s.name !== 'A2' && s.name !== 'A1').map((s) => s.name)))
+    : [];
+
+  const mainImageRaw =
+    product.images?.[selectedImage]?.urls?.large ||
+    product.images?.[selectedImage]?.urls?.medium ||
+    product.images?.[selectedImage]?.url ||
+    product.images?.[0]?.urls?.large ||
+    product.images?.[0]?.url ||
+    '';
+  const mainImageOptimized = optimizeCloudinaryUrl(mainImageRaw, 'large');
+
+  const frameObj = FRAME_BEZELS.find((f) => f.id === selectedFrame) || FRAME_BEZELS[0];
+
+  const handleStageMove = (e) => {
+    if (!allow3D || !stageRef.current || showBackSpec) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    stageRef.current.style.setProperty('--pd-rx', `${(-y * 9).toFixed(2)}deg`);
+    stageRef.current.style.setProperty('--pd-ry', `${(x * 9).toFixed(2)}deg`);
+  };
+
+  const handleStageLeave = () => {
+    if (!stageRef.current) return;
+    stageRef.current.style.setProperty('--pd-rx', '0deg');
+    stageRef.current.style.setProperty('--pd-ry', '0deg');
+  };
+
+  const handleAddToCart = async (sourceEl) => {
+    if (uiConfig.sizeRequired && !selectedSize) {
+      toast.error('Please select a size');
+      return;
+    }
+
+    addToCart({
+      product,
+      quantity,
+      size: selectedSize || 'Standard',
+      tier: selectedTier,
+      frame: selectedFrame || 'No Frame',
+      _id: Date.now().toString(),
+    });
+
+    pixelTrackAddToCart(product, quantity, currentPrice);
+    flyToCart(sourceEl, optimizeCloudinaryUrl(mainImageRaw, 'thumbnail'));
+    toast.success(`${product.name} added to bag`);
+
+    if (isAuthenticated) {
+      cartAPI
+        .add({
+          productId: product._id,
+          quantity,
+          size: selectedSize || 'Standard',
+          tier: selectedTier,
+          frame: selectedFrame || 'No Frame',
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleBuyNow = () => {
+    if (uiConfig.sizeRequired && !selectedSize) {
+      toast.error('Please select a size first');
+      return;
+    }
+
+    const productLabel = isWobbler
+      ? product.name
+      : selectedTier && selectedTier !== 'Standard'
+      ? `${product.name} – ${selectedSize} (${selectedTier})`
+      : `${product.name} – ${selectedSize}`;
+
+    const qs = new URLSearchParams({
+      productId: product._id,
+      name: productLabel,
+      price: String(currentPrice),
+      qty: String(quantity),
+      size: selectedSize || 'Standard',
+      frame: selectedFrame || 'No Frame',
+    });
+
+    if (mainImageRaw) qs.set('image', mainImageRaw);
+    navigate(`/quick-checkout?${qs.toString()}`);
+  };
+
+  // SEO + Rich JSON-LD
+  const seoTitle = isWobbler
+    ? `${product.name} | Solar Wobbler Bangladesh | VYBE`
+    : `${product.name} — Framed Wall Art Poster in Bangladesh | VYBE`;
+  const seoDesc = isWobbler
+    ? `Buy ${product.name} in Bangladesh. Solar-powered kinetic wobbler — zero batteries. Fast 64-district delivery at vybebd.store.`
+    : `Buy ${product.name} 300 GSM archival poster in Bangladesh. ${(product.description || '').slice(0, 130)} Nationwide COD, bKash & Nagad.`;
+
+  const productSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description || seoDesc,
+    image: product.images?.map((img) => img.urls?.large || img.urls?.medium || img.url).filter(Boolean),
+    sku: product._id,
+    brand: { '@type': 'Brand', name: 'VYBE' },
+    offers: {
+      '@type': 'Offer',
+      url: `https://vybebd.store/products/${product._id}`,
+      priceCurrency: 'BDT',
+      price: currentPrice || product.basePrice,
+      itemCondition: 'https://schema.org/NewCondition',
+      availability:
+        (product.stock ?? 1) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BD' },
+      },
+      seller: { '@type': 'Organization', name: 'VYBE' },
+    },
+    ...(product.rating?.count > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: product.rating.average,
+            reviewCount: product.rating.count,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
+  };
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://vybebd.store' },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: getCategoryLabel(product.category),
+        item: `https://vybebd.store/products${product.category ? `?category=${product.category}` : ''}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: product.name,
+        item: `https://vybebd.store/products/${product._id}`,
+      },
+    ],
+  };
 
   return (
-    <div className={`pt-24 pb-12 min-h-screen transition-colors duration-300 ${darkMode ? 'bg-moon-night' : 'bg-white'}`}>
-      <Helmet>
-        <title>{isWobbler ? `${product.name} | Solar Wobbler Bangladesh | VYBE` : isHomeDecor ? `${product.name} | Home Decor Bangladesh | VYBE` : `${product.name} | Buy Poster Online Bangladesh | VYBE`}</title>
-        <meta name="description" content={productDesc} />
-        <meta name="keywords" content={isWobbler
-          ? `${product.name}, solar wobbler bangladesh, kinetic art bd, solar toy dhaka, desk decor, solar powered toy${product.tags?.length ? ', ' + product.tags.join(', ') : ''}`
-          : isHomeDecor
-          ? `${product.name}, home decor bangladesh, wall decor bd, buy home decor online${product.tags?.length ? ', ' + product.tags.join(', ') : ''}`
-          : `${product.name}, ${product.category} poster, wall art bangladesh, poster bd, buy poster online${product.tags?.length ? ', ' + product.tags.join(', ') : ''}`
-        } />
-        <link rel="canonical" href={productUrl} />
+    <>
+      <SEOHead
+        title={seoTitle}
+        description={seoDesc}
+        canonicalPath={`/products/${product._id}`}
+        ogType="product"
+        ogImage={mainImageRaw}
+        jsonLd={[productSchema, breadcrumbSchema]}
+      />
 
-        {/* Open Graph — product image shows when shared on WhatsApp/Facebook */}
-        <meta property="og:type" content="product" />
-        <meta property="og:url" content={productUrl} />
-        <meta property="og:title" content={`${product.name} | VYBE`} />
-        <meta property="og:description" content={(product.description || '').slice(0, 200)} />
-        {productImageUrl && <meta property="og:image" content={productImageUrl} />}
-        <meta property="og:site_name" content="VYBE" />
-        <meta property="product:price:amount" content={String(product.basePrice)} />
-        <meta property="product:price:currency" content="BDT" />
-
-        {/* Twitter Card */}
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={`${product.name} | VYBE`} />
-        <meta name="twitter:description" content={(product.description || '').slice(0, 200)} />
-        {productImageUrl && <meta name="twitter:image" content={productImageUrl} />}
-
-        {/* JSON-LD Product Schema — Google rich snippets: stars + price in search results */}
-        <script type="application/ld+json">{JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'Product',
-          name: product.name,
-          description: product.description,
-          image: product.images?.map(img => img.urls?.large || img.urls?.medium || img.url).filter(Boolean),
-          sku: product._id,
-          brand: { '@type': 'Brand', name: 'VYBE' },
-          offers: {
-            '@type': 'Offer',
-            url: productUrl,
-            priceCurrency: 'BDT',
-            price: product.basePrice,
-            priceValidUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            availability: (product.stock || 0) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-            seller: { '@type': 'Organization', name: 'VYBE' },
-          },
-          ...(product.rating?.count > 0 ? {
-            aggregateRating: {
-              '@type': 'AggregateRating',
-              ratingValue: product.rating.average,
-              reviewCount: product.rating.count,
-              bestRating: 5,
-              worstRating: 1,
-            },
-          } : {}),
-        })}</script>
-
-        {/* BreadcrumbList Schema */}
-        <script type="application/ld+json">{JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://vybebd.store' },
-            { '@type': 'ListItem', position: 2, name: product.category || 'Posters', item: `https://vybebd.store/products${product.category ? `?category=${product.category}` : ''}` },
-            { '@type': 'ListItem', position: 3, name: product.name, item: productUrl },
-          ],
-        })}</script>
-      </Helmet>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid md:grid-cols-2 gap-12">
-          {/* Images */}
-          <div>
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="relative card overflow-hidden mb-4 group cursor-pointer"
-              onClick={() => setIsZoomed(true)}
+      <div className="min-h-screen bg-canvas text-ink border-b border-grid">
+        <div className="max-w-rail mx-auto border-x border-subtle">
+          {/* Breadcrumb Bar */}
+          <nav
+            aria-label="Breadcrumb"
+            className="px-4 sm:px-8 py-3 border-b border-subtle bg-surface font-mono text-[11px] uppercase tracking-wider text-ink-muted flex flex-wrap items-center gap-2"
+          >
+            <Link to="/" className="hover:text-ink">
+              Home
+            </Link>
+            <span>/</span>
+            <Link
+              to={`/products${product.category ? `?category=${product.category}` : ''}`}
+              className="hover:text-ink"
             >
-              <img
-                src={optimizeCloudinaryUrl(product.images[selectedImage]?.urls?.large || product.images[selectedImage]?.url, 1200)}
-                alt={product.name}
-                loading="eager"
-                fetchpriority="high"
-                decoding="async"
-                className="w-full h-auto object-contain max-h-[600px]"
-                style={{ 
-                  aspectRatio: 'auto',
-                  width: '100%',
-                  height: 'auto'
-                }}
-              />
-              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
-                <div className="bg-white/90 backdrop-blur-sm px-4 py-2 rounded-full flex items-center gap-2">
-                  <FiZoomIn className="w-5 h-5" />
-                  <span className="text-sm font-medium">Click to zoom</span>
+              {getCategoryLabel(product.category)}
+            </Link>
+            <span>/</span>
+            <span className="text-ink truncate max-w-[240px]">{product.name}</span>
+          </nav>
+
+          {/* 60 / 40 Exhibition Split */}
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            {/* LEFT 60%: 3D Interactive Frame & Room Wall Stage */}
+            <div className={`lg:col-span-7 p-4 sm:p-8 lg:p-10 border-b lg:border-b-0 lg:border-r border-subtle flex flex-col justify-between gap-6 transition-colors duration-300 ${wallTheme.bg} relative`}>
+              <RegistrationCrosshair position="top-left" accent />
+
+              {/* Top Stage Controls: Wall Backdrop + Paper Spec Flip */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono text-[10px] uppercase tracking-widest opacity-70 mr-1">
+                    Wall:
+                  </span>
+                  {ROOM_WALLS.map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => setWallTheme(w)}
+                      className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider border cursor-pointer transition-colors ${
+                        wallTheme.id === w.id
+                          ? 'border-vermilion bg-vermilion text-white'
+                          : 'border-current/25 hover:border-current'
+                      }`}
+                    >
+                      {w.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowBackSpec((s) => !s)}
+                    className="min-h-[36px] px-3 border border-current/30 hover:border-current font-mono text-[11px] uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <LuRotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{showBackSpec ? 'View Artwork' : 'Flip Specs'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsZoomed(true)}
+                    aria-label="Zoom artwork"
+                    className="min-h-[36px] min-w-[36px] border border-current/30 hover:border-current inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <LuZoomIn className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
-            </motion.div>
-            {product.images.length > 1 && (
-              <div className="grid grid-cols-4 gap-4" role="tablist" aria-label="Product image thumbnails">
-                {product.images.map((img, idx) => (
-                  <button
-                    key={idx}
-                    role="tab"
-                    aria-selected={selectedImage === idx}
-                    aria-label={`View image ${idx + 1} of ${product.images.length}`}
-                    onClick={() => setSelectedImage(idx)}
-                    className={`card overflow-hidden transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vybe-purple ${
-                      selectedImage === idx ? 'ring-2 ring-vybe-purple' : ''
-                    }`}
-                  >
-                    <img src={optimizeCloudinaryUrl(img.urls?.thumbnail || img.url, 200)} alt={`${product.name} — view ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-20 object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
 
-          {/* Details */}
-          <div>
-            {/* Product-type-aware promo badge */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className={`inline-flex items-center gap-2 mb-4 px-4 py-2 font-bold rounded-full shadow-lg text-white ${
-                isWobbler
-                  ? 'bg-gradient-to-r from-yellow-500 to-orange-500'
-                  : isHomeDecor
-                  ? 'bg-gradient-to-r from-amber-500 to-rose-500'
-                  : 'bg-gradient-to-r from-green-500 to-emerald-600'
-              }`}
-            >
-              {isWobbler ? (
-                <><FiSun className="w-4 h-4" /> Solar Powered · Zero Batteries</>
-              ) : isHomeDecor ? (
-                <><FiHome className="w-4 h-4" /> Home Decor · Premium Quality</>
-              ) : (
-                <><FiTag className="w-4 h-4" /> 25% OFF — Limited Time</>
-              )}
-            </motion.div>
-            <h1 className={`text-3xl sm:text-4xl font-bold mb-4 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{product.name}</h1>
-            <div className="flex items-center mb-4">
-              <div className="flex items-center text-yellow-400">
-                {[...Array(5)].map((_, i) => (
-                  <FiStar
-                    key={i}
-                    className={`w-5 h-5 ${
-                      i < Math.floor(product.rating?.average || 0) ? 'fill-current' : ''
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className={`ml-2 ${darkMode ? 'text-moon-silver/70' : 'text-gray-600'}`}>
-                {(product.rating?.average || 0).toFixed(1)} ({product.rating?.count || 0} reviews)
-              </span>
-            </div>
-            
-            {/* Price display — type-aware: wobbler/sizeless home-decor = flat price, posters = size-dependent */}
-            <div ref={priceRef} className="flex items-center gap-4 mb-4">
-              {(isWobbler || (isHomeDecor && !hasSizes)) ? (
-                /* Single-SKU products: show base price directly */
-                <>
-                  <p className={`text-4xl font-bold ${isWobbler ? 'text-orange-500' : 'text-amber-600'}`}>৳{product.basePrice}</p>
-                  {product.originalPrice && product.originalPrice > product.basePrice && (
-                    <div className="flex flex-col">
-                      <span className={`text-xl line-through ${darkMode ? 'text-gray-600' : 'text-gray-400'}`}>৳{product.originalPrice}</span>
-                      <span className="text-sm font-bold text-green-600 bg-green-100 px-3 py-1 rounded-full">
-                        {Math.round(((product.originalPrice - product.basePrice) / product.originalPrice) * 100)}% OFF
-                      </span>
+              {/* 3D Tiltable Frame Stage */}
+              <div
+                ref={stageRef}
+                onPointerMove={handleStageMove}
+                onPointerLeave={handleStageLeave}
+                style={{ '--pd-rx': '0deg', '--pd-ry': '0deg' }}
+                className="py-4 flex items-center justify-center perspective-1400"
+              >
+                <div
+                  className="relative w-full max-w-[440px] aspect-[3/4] preserve-3d transition-transform duration-300 ease-expo-out will-change-transform"
+                  style={{
+                    transform: showBackSpec
+                      ? 'rotateY(180deg)'
+                      : allow3D
+                      ? 'rotateX(var(--pd-rx)) rotateY(var(--pd-ry))'
+                      : 'none',
+                  }}
+                >
+                  {/* Front: Framed Artwork */}
+                  <div
+                    onClick={() => setIsZoomed(true)}
+                    className={`absolute inset-0 backface-hidden shadow-frame cursor-zoom-in transition-all duration-200 ${frameObj.borderStyle}`}
+                  >
+                    <div className="relative w-full h-full overflow-hidden bg-muted-bg">
+                      <img
+                        src={mainImageOptimized}
+                        alt={`${product.name} — Framed Wall Art Poster in Bangladesh | VYBE`}
+                        fetchpriority="high"
+                        loading="eager"
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
                     </div>
+                  </div>
+
+                  {/* Back: Paper & Print Material Engineering Card */}
+                  <div
+                    className="absolute inset-0 backface-hidden bg-canvas text-ink border border-grid p-8 flex flex-col justify-between shadow-frame"
+                    style={{ transform: 'rotateY(180deg)' }}
+                  >
+                    <div>
+                      <p className="font-mono text-xs uppercase tracking-widest text-vermilion mb-2">
+                        MATERIAL SPECIFICATION SHEET
+                      </p>
+                      <h2 className="font-display text-2xl font-bold mb-4">
+                        300 GSM Archival Pigment Matte
+                      </h2>
+                      <ul className="space-y-3 text-sm text-ink-secondary font-mono">
+                        <li>STOCK: 300 GSM Acid-Free Matte Paper</li>
+                        <li>INK: UV-Stable Archival Pigment</li>
+                        <li>GLARE: Anti-Reflective Satin Finish</li>
+                        <li>FRAME: {selectedFrame} Bezel Option</li>
+                        <li>PACKAGING: Rigid Protective Tube &amp; Board</li>
+                      </ul>
+                    </div>
+                    <p className="font-mono text-xs text-ink-muted border-t border-subtle pt-4">
+                      SKU: {product._id} · VYBE BANGLADESH
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Thumbnail Strip */}
+              {product.images?.length > 1 && (
+                <div className="flex items-center justify-center gap-2 overflow-x-auto pt-2">
+                  {product.images.map((img, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setSelectedImage(idx);
+                        setShowBackSpec(false);
+                      }}
+                      aria-label={`View image ${idx + 1}`}
+                      className={`w-16 h-20 border overflow-hidden cursor-pointer transition-all ${
+                        selectedImage === idx
+                          ? 'border-vermilion ring-2 ring-vermilion'
+                          : 'border-current/25 opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={optimizeCloudinaryUrl(img.urls?.thumbnail || img.url, 'thumbnail')}
+                        alt={`${product.name} view ${idx + 1}`}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT 40%: Architectural Specification & Purchase Column */}
+            <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col gap-6 bg-canvas">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="font-mono text-[11px] uppercase tracking-widest text-vermilion font-semibold">
+                    {isWobbler
+                      ? 'SOLAR KINETIC SERIES'
+                      : `${getCategoryLabel(product.category).toUpperCase()} · ARCHIVAL PRINT`}
+                  </span>
+                  {discountPct > 0 && (
+                    <span className="bg-vermilion text-white font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-control tabular-nums">
+                      -{discountPct}% OFF
+                    </span>
                   )}
-                </>
-              ) : selectedSize ? (
-                <>
-                  <p className="text-4xl font-bold text-vybe-purple">৳{currentPrice}</p>
-                  <div className="flex flex-col">
-                    <span className={`text-2xl line-through ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>৳{currentOriginalPrice}</span>
-                    <span className="text-sm font-bold text-green-600 bg-green-100 px-3 py-1 rounded-full">
-                      25% OFF
+                </div>
+
+                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink mb-3">
+                  {product.name}
+                </h1>
+
+                {/* Rating & Stock Telemetry */}
+                <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-ink-muted">
+                  <span className="inline-flex items-center gap-1 text-ink">
+                    <LuStar className="w-3.5 h-3.5 text-vermilion fill-current" aria-hidden="true" />
+                    <span className="tabular-nums font-semibold">
+                      {(product.rating?.average || 4.9).toFixed(1)}
+                    </span>
+                    <span>({product.rating?.count || 0} reviews)</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-status-success">
+                    <span className="w-2 h-2 bg-status-success inline-block" aria-hidden="true" />
+                    {(product.stock ?? 1) > 0 ? 'IN STOCK · SHIPS 48H' : 'OUT OF STOCK'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Price Display */}
+              <div ref={priceRef} className="py-4 border-y border-subtle flex items-baseline gap-3 font-mono tabular-nums">
+                <span className="text-3xl font-bold text-ink">
+                  ৳{currentPrice.toLocaleString('en-BD')}
+                </span>
+                {currentOriginalPrice > currentPrice && (
+                  <span className="text-base text-ink-muted line-through">
+                    ৳{currentOriginalPrice.toLocaleString('en-BD')}
+                  </span>
+                )}
+                {selectedSize && uiConfig.showSizeSelector && (
+                  <span className="ml-auto text-xs uppercase tracking-wider text-ink-muted">
+                    {selectedSize} · {selectedTier}
+                  </span>
+                )}
+              </div>
+
+              {/* Tier Selector (Standard vs Premium) */}
+              {uiConfig.showTierSelector && (
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted mb-2">
+                    Paper &amp; Finish Tier
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {['Standard', 'Premium'].map((tier) => {
+                      const active = selectedTier === tier;
+                      return (
+                        <button
+                          key={tier}
+                          type="button"
+                          onClick={() => setSelectedTier(tier)}
+                          className={`p-3 text-left border rounded-control cursor-pointer transition-colors ${
+                            active
+                              ? 'border-grid bg-ink text-canvas'
+                              : 'border-subtle bg-surface text-ink hover:border-grid'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-mono text-xs font-semibold uppercase tracking-wider">
+                              {tier}
+                            </span>
+                            {active && <LuCheck className="w-3.5 h-3.5 text-vermilion" aria-hidden="true" />}
+                          </div>
+                          <p className={`text-[11px] ${active ? 'text-canvas/75' : 'text-ink-muted'}`}>
+                            {tier === 'Premium'
+                              ? 'Heavy archival mount + lamination'
+                              : '300 GSM matte pigment print'}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Size Selector */}
+              {uiConfig.showSizeSelector && uniqueSizes.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+                      {uiConfig.sizeLabel}
+                    </p>
+                    <span className="font-mono text-[11px] text-vermilion">
+                      {selectedSize || 'Required'}
                     </span>
                   </div>
-                </>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <p className={`text-3xl font-bold ${darkMode ? 'text-gray-400' : 'text-gray-400'}`}>৳{product.basePrice}+</p>
-                  <span className={`text-sm px-3 py-1 rounded-full ${darkMode ? 'text-gray-400 bg-gray-800' : 'text-gray-500 bg-gray-100'}`}>
-                    Starting price
-                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {uniqueSizes.map((sz) => {
+                      const std = product.sizes.find(
+                        (s) => s.name === sz && (s.tier || 'Standard') === 'Standard'
+                      );
+                      const prem = product.sizes.find((s) => s.name === sz && s.tier === 'Premium');
+                      const price =
+                        selectedTier === 'Premium'
+                          ? prem?.price || (std ? std.price + (premiumMarkup[sz] || 100) : 0)
+                          : std?.price || 0;
+                      const active = selectedSize === sz;
+
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => setSelectedSize(sz)}
+                          className={`min-h-[52px] p-2.5 border text-left rounded-control cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-vermilion text-white border-vermilion'
+                              : 'bg-canvas text-ink border-subtle hover:border-grid'
+                          }`}
+                        >
+                          <span className="block font-mono text-xs font-bold">{sz}</span>
+                          <span
+                            className={`block font-mono text-[11px] tabular-nums ${
+                              active ? 'text-white/90' : 'text-ink-muted'
+                            }`}
+                          >
+                            ৳{price}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
-            </div>
 
-            {/* Stock availability indicator — wobbler and sizeless home-decor */}
-            {(isWobbler || (isHomeDecor && !hasSizes)) && (
-              <div className="flex items-center gap-2 mb-5">
-                {(product.stock > 0 || product.stock === undefined) ? (
-                  <>
-                    <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse" />
-                    <span className={`text-sm font-semibold ${darkMode ? 'text-green-400' : 'text-green-600'}`}>
-                      In Stock — Ships within 2–3 days
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                    <span className="text-sm font-semibold text-red-500">Out of Stock</span>
-                  </>
-                )}
-              </div>
-            )}
-
-            <p className={`mb-6 leading-relaxed ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>{product.description}</p>
-
-            {/* Tier Selection — poster only */}
-            {uiConfig.showTierSelector && (
-            <div className="mb-6">
-              <label className={`block text-sm font-semibold mb-3 ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`}>Quality:</label>
-              <div className={`relative flex rounded-xl p-1 gap-1 ${darkMode ? 'bg-moon-night/60' : 'bg-gray-100'}`}>
-                {['Standard', 'Premium'].map((tier) => (
-                  <motion.button
-                    key={tier}
-                    onClick={() => { setSelectedTier(tier); setSelectedSize(''); }}
-                    whileTap={{ scale: 0.95, transition: { type: 'spring', stiffness: 400, damping: 20 } }}
-                    className="relative flex-1 py-2.5 rounded-lg font-bold text-sm z-10"
-                  >
-                    {selectedTier === tier && (
-                      <motion.span
-                        layoutId="tierHighlight"
-                        className={`absolute inset-0 rounded-lg shadow-md ${darkMode ? 'bg-moon-midnight' : 'bg-white'}`}
-                        transition={{ type: 'spring', stiffness: 350, damping: 28 }}
-                      />
-                    )}
-                    <span className={`relative z-10 transition-colors duration-200 ${
-                      selectedTier === tier
-                        ? darkMode ? 'text-moon-gold' : 'text-vybe-purple'
-                        : darkMode ? 'text-moon-silver/60' : 'text-gray-500'
-                    }`}>
-                      {tier}
-                    </span>
-                  </motion.button>
-                ))}
-              </div>
-            </div>
-            )}
-
-            {/* Size Selection — shown for poster and home-decor, not wobbler */}
-            {uiConfig.showSizeSelector && (
-            <div className="mb-6">
-              <div className="flex items-center justify-between mb-3">
-                <label className={`text-sm font-semibold ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`}>{uiConfig.sizeLabel}: <span className="text-red-500">*</span></label>
-                {!selectedSize && (
-                  <motion.span 
-                    className="text-xs text-vybe-purple font-semibold flex items-center gap-1"
-                    animate={{ opacity: [0.5, 1, 0.5] }}
-                    transition={{ duration: 2, repeat: Infinity }}
-                  >
-                    <span className="w-2 h-2 bg-vybe-purple rounded-full animate-pulse-gpu"></span>
-                    Please choose a size
-                  </motion.span>
-                )}
-              </div>
-              <div className={`flex flex-wrap gap-3 p-4 rounded-lg border-2 transition-all ${
-                !selectedSize 
-                  ? 'border-vybe-purple/30 bg-vybe-purple/5 shadow-lg shadow-vybe-purple/10' 
-                  : 'border-transparent bg-transparent'
-              }`}>
-                {uniqueAvailableSizes.map((sizeName, sizeIdx) => {
-                  const standardVariant = hasSizes ? product.sizes.find(
-                    (s) => s.name === sizeName && (s.tier || 'Standard') === 'Standard'
-                  ) : null;
-                  const premiumVariantFromDB = hasSizes ? product.sizes.find(
-                    (s) => s.name === sizeName && s.tier === 'Premium'
-                  ) : null;
-                  const sizeVariant = selectedTier === 'Premium'
-                    ? premiumVariantFromDB || (standardVariant ? {
-                        ...standardVariant,
-                        price: standardVariant.price + (premiumMarkup[sizeName] || 100),
-                        originalPrice: Math.round((standardVariant.price + (premiumMarkup[sizeName] || 100)) / 0.75)
-                      } : null)
-                    : standardVariant;
-                  if (!sizeVariant) return null;
-                  const flameDelay = sizeIdx * 0.3;
-                  const isPremium = uiConfig.showTierSelector && selectedTier === 'Premium';
-                  const isSelected = selectedSize === sizeName;
-
-                  return (
-                  <motion.button
-                    key={`${selectedTier}-${sizeName}`}
-                    onClick={() => setSelectedSize(sizeName)}
-                    whileHover={{ scale: 1.08 }}
-                    whileTap={{ scale: 0.92, transition: { type: 'spring', stiffness: 500, damping: 18 } }}
-                    animate={isPremium && !isSelected ? {
-                      borderColor: ['rgb(253,186,116)', 'rgb(249,115,22)', 'rgb(239,68,68)', 'rgb(249,115,22)', 'rgb(253,186,116)'],
-                      boxShadow: ['0 0 4px rgba(249,115,22,0.2)', '0 0 18px rgba(249,115,22,0.55)', '0 0 4px rgba(249,115,22,0.2)']
-                    } : {}}
-                    transition={{ duration: 1.8, repeat: isPremium ? Infinity : 0, ease: 'easeInOut', delay: flameDelay }}
-                    className={`relative px-6 py-3 rounded-full border-2 transition-all ${
-                      isSelected
-                        ? isPremium
-                          ? 'border-orange-400 bg-gradient-to-br from-orange-500 to-red-600 text-white shadow-lg shadow-orange-400/40'
-                          : 'border-vybe-purple bg-vybe-purple text-white shadow-lg'
-                        : isPremium
-                          ? 'border-orange-300 hover:shadow-md'
-                          : darkMode
-                            ? 'border-moon-gold/30 text-moon-silver hover:border-moon-gold hover:shadow-md'
-                            : 'border-gray-300 hover:border-vybe-purple hover:shadow-md'
-                    }`}
-                  >
-                    {isPremium && (
-                      <motion.span
-                        className="absolute -top-3 -right-1 text-base leading-none pointer-events-none"
-                        animate={{ y: [0, -4, 0], scale: [1, 1.3, 1], rotate: [-8, 8, -8] }}
-                        transition={{ duration: 1.0, repeat: Infinity, ease: 'easeInOut', delay: flameDelay }}
-                      >
-                        {/* Flame indicator for premium — SVG icon */}
-                        <svg className="w-4 h-4 text-orange-500" viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M12 2c0 0-4 4-4 8a4 4 0 0 0 8 0c0-1.5-.5-3-1.5-4C13.5 8 13 10 12 10c-1.1 0-2-.9-2-2 0-2 2-6 2-6z" />
-                        </svg>
-                      </motion.span>
-                    )}
-                    <div className="flex flex-col items-start">
-                      <span className={`font-semibold ${!isSelected && !isPremium && darkMode ? 'text-moon-silver' : ''}`}>{sizeVariant.name}</span>
-                      <div className="flex items-center gap-2 text-sm">
-                        <span className={isSelected ? 'text-white font-bold' : isPremium ? 'text-orange-500 font-bold' : darkMode ? 'text-moon-gold font-bold' : 'text-vybe-purple font-bold'}>
-                          ৳{sizeVariant.price}
-                        </span>
-                        <span className={`text-xs line-through opacity-60 ${darkMode && !isSelected ? 'text-moon-silver/50' : ''}`}>
-                          ৳{sizeVariant.originalPrice || Math.round(sizeVariant.price / 0.75)}
-                        </span>
-                      </div>
-                    </div>
-                  </motion.button>
-                  );
-                })}              </div>
-              {!selectedSize && uiConfig.sizeHint && (
-                <motion.p 
-                  className={`text-xs mt-2 flex items-center gap-1 ${darkMode ? 'text-moon-silver/60' : 'text-gray-500'}`}
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  <FiInfo className="w-3.5 h-3.5 flex-none" />
-                  {uiConfig.sizeHint}
-                </motion.p>
-              )}
-            </div>
-            )}
-
-            {/* Frame Selection — poster only */}
-            {uiConfig.showFrameSelector && (
-            <div className="mb-6">
-              <label className={`block text-sm font-semibold mb-3 ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`}>
-                Choose Frame: <span className={`text-xs ${darkMode ? 'text-moon-silver/50' : 'text-gray-500'}`}>(Optional)</span>
-              </label>
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  { value: 'black', label: 'Black', color: 'bg-black', textColor: 'text-white', ring: 'ring-gray-800' },
-                  { value: 'white', label: 'White', color: 'bg-white border-2 border-gray-300', textColor: 'text-gray-900', ring: 'ring-gray-300' },
-                  { value: 'woody', label: 'Woody', color: 'bg-gradient-to-br from-amber-700 to-amber-900', textColor: 'text-white', ring: 'ring-amber-700' }
-                ].map((frame) => (
-                  <motion.button
-                    key={frame.value}
-                    onClick={() => setSelectedFrame(frame.value)}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className={`relative p-4 rounded-xl transition-all ${frame.color} ${
-                      selectedFrame === frame.value
-                        ? `ring-4 ${frame.ring || 'ring-vybe-purple'} shadow-lg`
-                        : 'hover:shadow-md'
-                    }`}
-                  >
-                    <div className="flex flex-col items-center gap-2">
-                      <div className={`w-12 h-12 rounded-lg ${frame.color} flex items-center justify-center`}>
-                        {selectedFrame === frame.value && (
-                          <motion.div
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center"
-                          >
-                            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                            </svg>
-                          </motion.div>
-                        )}
-                      </div>
-                      <span className={`text-sm font-semibold ${frame.textColor}`}>
-                        {frame.label}
-                      </span>
-                    </div>
-                  </motion.button>
-                ))}
-              </div>
-              <p className={`text-xs mt-2 ${darkMode ? 'text-moon-silver/60' : 'text-gray-500'}`}>
-                {selectedFrame
-                  ? (
-                    <span className="flex items-center gap-1">
-                      <FiCheck className="w-3 h-3 text-green-500" />
-                      {selectedFrame.charAt(0).toUpperCase() + selectedFrame.slice(1)} frame selected
-                    </span>
-                  )
-                  : 'Poster only (no frame)'}
-              </p>
-            </div>
-            )}
-
-            {/* Quantity */}
-            <div className="mb-6">
-              <label className={`block text-sm font-semibold mb-2 ${darkMode ? 'text-moon-silver' : 'text-gray-900'}`} id="qty-label">Quantity:</label>
-              <div className="flex items-center gap-3" role="group" aria-labelledby="qty-label">
-                <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  disabled={quantity <= 1}
-                  aria-label="Decrease quantity"
-                  className={`w-12 h-12 rounded-lg border-2 font-bold text-xl transition-all flex items-center justify-center ${
-                    quantity <= 1
-                      ? 'border-gray-200 text-gray-300 cursor-not-allowed'
-                      : 'border-vybe-purple text-vybe-purple hover:bg-vybe-purple hover:text-white active:scale-95'
-                  }`}
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min="1"
-                  value={quantity}
-                  aria-label="Quantity"
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value) || 1;
-                    setQuantity(Math.max(1, val));
-                  }}
-                  className={`w-20 h-12 text-center text-xl font-semibold border-2 rounded-lg focus:outline-none ${darkMode ? 'bg-moon-midnight border-moon-gold/30 text-moon-silver focus:border-moon-gold' : 'bg-white border-gray-300 text-gray-900 focus:border-vybe-purple'}`}
-                />
-                <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  aria-label="Increase quantity"
-                  className="w-12 h-12 rounded-lg border-2 border-vybe-purple text-vybe-purple hover:bg-vybe-purple hover:text-white font-bold text-xl transition-all flex items-center justify-center active:scale-95"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="space-y-3">
-              {/* Customize Button — poster only, Coming Soon */}
-              {uiConfig.showCustomizeButton && (
-              <motion.div
-                whileHover={{ scale: 1.02 }}
-                className={`w-full py-4 rounded-xl font-bold text-lg transition-all flex items-center justify-center gap-2 cursor-not-allowed opacity-60 ${
-                  darkMode
-                    ? 'bg-moon-midnight border-2 border-moon-silver/30 text-moon-silver'
-                    : 'bg-gray-100 border-2 border-gray-300 text-gray-500'
-                }`}
-              >
-                <FiImage className="text-xl" />
-                <span>Customize This Poster</span>
-                <span className={`text-sm font-normal ${darkMode ? 'text-moon-gold' : 'text-purple-600'}`}>
-                  (Coming Soon...)
-                </span>
-              </motion.div>
+              {/* Live Frame Bezel Switcher */}
+              {uiConfig.showFrameSelector && (
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted mb-2">
+                    Frame Bezel ({selectedFrame})
+                  </p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {FRAME_BEZELS.map((frame) => {
+                      const active = selectedFrame === frame.id;
+                      return (
+                        <button
+                          key={frame.id}
+                          type="button"
+                          onClick={() => setSelectedFrame(frame.id)}
+                          className={`min-h-[44px] px-2 py-2 border font-mono text-[11px] inline-flex items-center justify-center gap-1.5 rounded-control cursor-pointer transition-colors ${
+                            active
+                              ? 'border-grid bg-ink text-canvas'
+                              : 'border-subtle bg-surface text-ink hover:border-grid'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 border border-grid/40 shrink-0"
+                            style={{ backgroundColor: frame.swatch }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{frame.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
 
-              {/* Action Buttons */}
-              <div className="flex gap-3 w-full">
-                {/* Add to Cart Button */}
-                <button 
-                  onClick={() => {
-                    setIsAdded(true);
-                    handleAddToCart();
-                    setTimeout(() => {
-                      setIsAdded(false);
-                    }, 2500);
-                  }}
-                  disabled={uiConfig.sizeRequired && !selectedSize}
-                  className={`btn-cart flex-1 ${uiConfig.sizeRequired && !selectedSize ? 'opacity-50 cursor-not-allowed' : ''} ${isAdded ? 'active' : ''}`}
+              {/* Quantity + Dual Conversion CTAs */}
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center gap-3">
+                  <div className="inline-flex items-center border border-grid h-12 bg-canvas">
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      aria-label="Decrease quantity"
+                      className="w-11 h-full font-mono text-base hover:bg-surface cursor-pointer"
+                    >
+                      −
+                    </button>
+                    <span className="w-10 text-center font-mono text-sm font-bold tabular-nums">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                      aria-label="Increase quantity"
+                      className="w-11 h-full font-mono text-base hover:bg-surface cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={handleBuyNow}
+                    className="flex-1 h-12"
+                  >
+                    <LuZap className="w-4 h-4" aria-hidden="true" />
+                    <span>Order Now — Quick Checkout</span>
+                  </Button>
+                </div>
+
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={(e) => handleAddToCart(e.currentTarget)}
+                  className="w-full h-12"
                 >
+                  <LuShoppingBag className="w-4 h-4" aria-hidden="true" />
+                  <span>Add to Bag · ৳{(currentPrice * quantity).toLocaleString('en-BD')}</span>
+                </Button>
+              </div>
+
+              {/* Fulfillment Micro-Ledger */}
+              <div className="border border-subtle bg-surface p-4 space-y-2 text-xs font-mono text-ink-secondary">
+                <p className="flex items-center gap-2">
+                  <LuTruck className="w-4 h-4 text-vermilion shrink-0" aria-hidden="true" />
+                  <span>Dhaka ৳100 · Outside Dhaka ৳140 (Pathao / Steadfast / RedX)</span>
+                </p>
+                <p className="flex items-center gap-2">
+                  <LuShieldCheck className="w-4 h-4 text-vermilion shrink-0" aria-hidden="true" />
+                  <span>Cash on Delivery, bKash &amp; Nagad supported</span>
+                </p>
+                <p className="flex items-center gap-2">
+                  {isWobbler ? (
+                    <LuSun className="w-4 h-4 text-vermilion shrink-0" aria-hidden="true" />
+                  ) : (
+                    <LuLayers className="w-4 h-4 text-vermilion shrink-0" aria-hidden="true" />
+                  )}
                   <span>
-                    <span className="flex items-center justify-center gap-2">
-                      <FiShoppingCart />
-                      {uiConfig.sizeRequired && !selectedSize ? 'Select Option' : 'Add to Cart'}
-                    </span>
-                  </span>
-                </button>
-
-                {/* Buy Now Button */}
-                <motion.button
-                  onClick={handleBuyNow}
-                  disabled={uiConfig.sizeRequired && !selectedSize}
-                  whileHover={(!uiConfig.sizeRequired || selectedSize) ? { scale: 1.02 } : {}}
-                  whileTap={(!uiConfig.sizeRequired || selectedSize) ? { scale: 0.98 } : {}}
-                  className={`flex-1 px-6 py-4 rounded-lg font-bold text-white transition-all ${
-                    uiConfig.sizeRequired && !selectedSize
-                      ? 'bg-gray-400 cursor-not-allowed opacity-50'
-                      : 'bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 shadow-lg hover:shadow-xl'
-                  }`}
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
-                    {uiConfig.sizeRequired && !selectedSize ? 'Select Option' : 'Buy Now'}
-                  </span>
-                </motion.button>
-              </div>
-            </div>
-            
-            {/* Trust Banner - Critical for BD market conversion */}
-            <TrustBanner darkMode={darkMode} />
-
-            {uiConfig.sizeRequired && !selectedSize && (
-              <motion.div
-                className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800"
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-              >
-                <span className="flex items-center gap-2">
-                  <FiAlertTriangle className="w-4 h-4 flex-none" />
-                  Please select an option above to add this product to your cart
-                </span>
-              </motion.div>
-            )}
-
-            {product.customizable && (
-              <div className={`mt-6 p-4 rounded-lg ${darkMode ? 'bg-moon-midnight/50 border border-moon-gold/30' : 'bg-yellow-50 border border-yellow-200'}`}>
-                <p className={`text-sm ${darkMode ? 'text-moon-gold' : 'text-yellow-800'}`}>
-                  <span className="flex items-center gap-2">
-                    <FiImage className="w-4 h-4 flex-none" />
-                    Customization feature coming soon! You'll be able to upload your own images and create personalized posters.
+                    {isWobbler
+                      ? 'Light-powered kinetic motion · Zero batteries'
+                      : 'Archival 300 GSM matte stock · Fade-resistant pigment'}
                   </span>
                 </p>
               </div>
-            )}
+
+              {/* Collapsible Description & Specs */}
+              <div className="border-t border-subtle pt-4">
+                <button
+                  type="button"
+                  onClick={() => setSpecOpen((s) => !s)}
+                  aria-expanded={specOpen}
+                  className="w-full flex items-center justify-between py-2 font-mono text-xs uppercase tracking-wider font-semibold text-ink cursor-pointer"
+                >
+                  <span>Description &amp; Specifications</span>
+                  <LuChevronDown
+                    className={`w-4 h-4 transition-transform ${specOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {specOpen && (
+                  <p className="pt-2 text-sm text-ink-secondary leading-relaxed">
+                    {product.description ||
+                      'Museum-grade print produced at VYBE Bangladesh studio with protective rigid packaging.'}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Context-aware extras */}
+          {isWobbler && (
+            <div className="p-6 sm:p-10 border-t border-subtle">
+              <WobblerExtras darkMode={false} />
+            </div>
+          )}
+
+          <div className="p-6 sm:p-10 border-t border-subtle">
+            <CompleteYourSpace
+              mode={isWobbler ? 'wobbler' : 'poster'}
+              currentCategory={product.category}
+            />
           </div>
         </div>
       </div>
 
-      {/* Sticky Add to Cart — mobile conversion optimizer */}
+      {/* Lightbox Zoom Modal */}
+      <Modal
+        open={isZoomed}
+        onClose={() => setIsZoomed(false)}
+        title={product.name}
+        subtitle="HIGH-RESOLUTION INSPECTION"
+        maxWidth="max-w-4xl"
+      >
+        <div className="bg-surface border border-subtle p-2 flex justify-center">
+          <img
+            src={optimizeCloudinaryUrl(mainImageRaw, 'full')}
+            alt={product.name}
+            className="max-h-[75vh] w-auto object-contain"
+          />
+        </div>
+      </Modal>
+
       <StickyAddToCart
         product={product}
-        selectedSize={!uiConfig.sizeRequired ? 'Standard' : selectedSize}
+        selectedSize={selectedSize}
         currentPrice={currentPrice}
-        onAddToCart={() => {
-          setIsAdded(true);
-          handleAddToCart();
-          setTimeout(() => setIsAdded(false), 2500);
-        }}
+        onAddToCart={() => handleAddToCart(null)}
         disabled={uiConfig.sizeRequired && !selectedSize}
         needsSize={uiConfig.sizeRequired}
-        darkMode={darkMode}
         targetRef={priceRef}
       />
-
-      {/* Below-fold Wobbler-specific content */}
-      {isWobbler && <WobblerExtras product={product} darkMode={darkMode} />}
-
-      {/* Cross-sell: poster pages show Wobbler teaser; wobbler pages handled in WobblerExtras */}
-      {!isWobbler && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
-          <CompleteYourSpace productType={product.productType || 'poster'} darkMode={darkMode} />
-        </div>
-      )}
-      {/* Zoom Modal */}
-      <AnimatePresence>
-        {isZoomed && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-4"
-            onClick={() => setIsZoomed(false)}
-          >
-            <button
-              onClick={() => setIsZoomed(false)}
-              aria-label="Close zoom modal"
-              className="absolute top-4 right-4 z-50 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white p-3 rounded-full transition-all"
-            >
-              <FiX className="w-6 h-6" />
-            </button>
-            
-            <div className="absolute top-4 left-4 z-50 bg-white/10 backdrop-blur-sm text-white px-4 py-2 rounded-full text-sm">
-              {selectedImage + 1} / {product.images.length}
-            </div>
-
-            {/* Navigation arrows */}
-            {product.images.length > 1 && (
-              <>
-                {selectedImage > 0 && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedImage(selectedImage - 1);
-                    }}
-                    aria-label="Previous image"
-                    className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white p-4 rounded-full transition-all z-50"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-                )}
-                {selectedImage < product.images.length - 1 && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedImage(selectedImage + 1);
-                    }}
-                    aria-label="Next image"
-                    className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white p-4 rounded-full transition-all z-50"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
-                )}
-              </>
-            )}
-
-            <motion.div
-              initial={{ scale: 0.8 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.8 }}
-              className="relative max-w-7xl max-h-[90vh] w-full h-full flex items-center justify-center"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <img
-                src={optimizeCloudinaryUrl(product.images[selectedImage]?.urls?.full || product.images[selectedImage]?.url, 1600)}
-                alt={product.name}
-                decoding="async"
-                className="max-w-full max-h-full object-contain rounded-lg"
-                style={{
-                  width: 'auto',
-                  height: 'auto',
-                  maxWidth: '100%',
-                  maxHeight: '90vh'
-                }}
-              />
-            </motion.div>
-
-            {/* Thumbnail navigation */}
-            {product.images.length > 1 && (
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-black/50 backdrop-blur-sm p-2 rounded-full">
-                {product.images.map((img, idx) => (
-                  <button
-                    key={idx}
-                    aria-label={`View image ${idx + 1}`}
-                    aria-pressed={selectedImage === idx}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedImage(idx);
-                    }}
-                    className={`w-16 h-16 rounded-lg overflow-hidden transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                      selectedImage === idx 
-                        ? 'ring-2 ring-white scale-110' 
-                        : 'opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    <img src={optimizeCloudinaryUrl(img.urls?.thumbnail || img.url, 200)} alt={`${product.name} — image ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="absolute bottom-20 left-1/2 -translate-x-1/2 text-white text-sm bg-black/50 backdrop-blur-sm px-4 py-2 rounded-full">
-              Scroll to zoom • Click outside to close
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-    </div>
+    </>
   );
 }

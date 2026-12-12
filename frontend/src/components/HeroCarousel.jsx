@@ -1,638 +1,521 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  FiArrowRight,
-  FiChevronLeft,
-  FiChevronRight,
-  FiSun,
-  FiZap,
-  FiPause,
-  FiPlay,
-  FiShield,
-  FiTruck,
-  FiCheck,
-} from 'react-icons/fi';
+  LuArrowRight,
+  LuChevronLeft,
+  LuChevronRight,
+  LuPause,
+  LuPlay,
+  LuSun,
+  LuSparkles,
+} from 'react-icons/lu';
+import api from '../api';
+import { useParallaxStage, useMotionSafe } from '../motion';
+import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import RegistrationCrosshair from './ui/RegistrationCrosshair';
 
-// Curated authentic wall art & product assets
+import heroSwissGalleryImg from './images/hero-swiss-gallery.webp';
 import roomAnimeImg from './images/room-anime.webp';
 import movies2Img from './images/MOVIES 2.webp';
-import roomGamingImg from './images/room-gaming.webp';
 import solarWobblerMonkeyImg from './images/SOLAR_WOBBLER_MONKEY.webp';
 import solarWobblerBearImg from './images/SOLAR_WOBBLER_BEAR.webp';
 
 const WOBBLER_MODELS = [
-  {
-    id: 'monkey',
-    name: 'Monkey Edition',
-    badge: '🐒 Monkey',
-    image: solarWobblerMonkeyImg,
-  },
-  {
-    id: 'bear',
-    name: 'Sunny Bear',
-    badge: '🐻 Sunny Bear',
-    image: solarWobblerBearImg,
-  },
+  { id: 'monkey', name: 'Monkey Edition', code: 'SW-01', image: solarWobblerMonkeyImg },
+  { id: 'bear', name: 'Sunny Bear', code: 'SW-02', image: solarWobblerBearImg },
 ];
 
-const slides = [
+const CURATED_SLIDES = [
+  {
+    id: 'general-flagship',
+    slideType: 'general',
+    plate: 'EXHIBITION · 01',
+    eyebrow: '300 GSM ARCHIVAL MATTE · 64 DISTRICTS DELIVERY',
+    title: 'Museum-Grade Wall Art.',
+    highlight: 'Delivered Across Bangladesh.',
+    subtitle:
+      'Transform blank walls into curated architectural galleries. Framed & unframed Anime, Football, Formula 1, Cinema, and Custom Studio prints — Cash on Delivery & bKash nationwide.',
+    cta: 'Shop All Posters',
+    ctaLink: '/products',
+    secondaryCta: 'Design Custom Poster',
+    secondaryCtaLink: '/customize',
+    image: heroSwissGalleryImg,
+    frameTitle: 'VYBE Archival Wall Gallery',
+    frameSpec: 'A5–A3 · Matte Black, White & Oak Frames',
+    priceTag: 'From ৳149 · Bundle Save',
+  },
   {
     id: 'anime',
-    category: 'Anime & Pop Culture',
-    eyebrow: 'ARCHIVAL ART PRINTS · PREMIUM MATTE',
-    title: 'Your Walls.',
-    highlight: 'Curated Elegance.',
-    highlightGradient: 'from-violet-500 via-fuchsia-400 to-pink-500',
-    subtitle: 'Gallery-quality anime and aesthetic prints. Premium non-glare protection, deep blacks, and vibrant pigment inks.',
-    cta: 'Shop Anime Art',
+    plate: 'EXHIBITION · 02',
+    eyebrow: 'OTAKU & CINEMA COLLECTOR ARCHIVE',
+    title: 'Cinema & Anime.',
+    highlight: 'Framed For Life.',
+    subtitle:
+      'High-contrast 300 GSM archival prints with zero-glare matte coating across Anime, Movies, F1 & Football. Bundle 5+ prints to stack extra savings.',
+    cta: 'Shop Anime Archive',
     ctaLink: '/products?category=anime',
-    secondaryCta: 'Custom Posters',
-    secondaryCtaLink: '/customize',
+    secondaryCta: 'Explore Cinema',
+    secondaryCtaLink: '/products?category=movies',
     image: roomAnimeImg,
-    frameTitle: 'Otaku Collection',
-    frameSub: 'Archival Pigment Matte Finish',
-    frameTag: 'Art Print',
+    frameTitle: 'Collector Editions',
+    frameSpec: 'A5 · A4 · A3 / Framed & Unframed',
+    priceTag: 'Up to 40% Off + Bundle',
   },
   {
-    id: 'cinema',
-    category: 'Cinema & Cult Classics',
-    eyebrow: 'MUSEUM GALLERY EDITIONS',
-    title: 'Cinema Legends,',
-    highlight: 'Curated For Life.',
-    highlightGradient: 'from-amber-400 via-orange-400 to-yellow-500',
-    subtitle: 'The Godfather, Star Wars, Scarface, and iconic moments captured in ultra-high resolution. Timeless art for modern spaces.',
-    cta: 'Shop Cinema Art',
-    ctaLink: '/products?category=movies',
-    secondaryCta: 'All Collections',
+    id: 'custom-studio',
+    plate: 'EXHIBITION · 03',
+    eyebrow: 'BESPOKE FRAMING STUDIO',
+    title: 'Your Photography.',
+    highlight: 'Our Museum Frame.',
+    subtitle:
+      'Upload personal art, portraits, or minimalist typography with live DPI verification, custom framing presets, and technician pre-print proofing.',
+    cta: 'Launch Custom Studio',
+    ctaLink: '/customize',
+    secondaryCta: 'Browse Catalog',
     secondaryCtaLink: '/products',
     image: movies2Img,
-    frameTitle: 'Classic Cinema',
-    frameSub: 'Ultra-High Dynamic Range',
-    frameTag: 'Art Print',
-  },
-  {
-    id: 'motorsport',
-    category: 'Motorsport & Battlestation',
-    eyebrow: 'CIRCUITS & SPEED HERITAGE',
-    title: 'Raw Adrenaline.',
-    highlight: 'On Your Wall.',
-    highlightGradient: 'from-cyan-400 via-blue-500 to-indigo-500',
-    subtitle: 'From Monaco corners to midnight asphalt. Precision automotive and sports art engineered to elevate your battlestation.',
-    cta: 'Shop Motorsport',
-    ctaLink: '/products?category=f1',
-    secondaryCta: 'Gaming Posters',
-    secondaryCtaLink: '/products?category=games',
-    image: roomGamingImg,
-    frameTitle: 'Speed & Sports',
-    frameSub: 'Anti-Glare Satin Finish',
-    frameTag: 'Art Print',
+    frameTitle: 'Custom Print Studio',
+    frameSpec: 'Live DPI Check & Proofing',
+    priceTag: 'Custom Orders Live',
   },
   {
     id: 'solar-wobbler',
+    slideType: 'solar-wobbler',
     isSpecial: true,
-    category: 'Kinetic Living Art',
+    plate: 'EXHIBITION · 04',
     eyebrow: '100% LIGHT-POWERED · ZERO BATTERIES',
-    title: 'Meet Solar Wobbler.',
-    highlight: 'Perpetual Motion.',
-    highlightGradient: 'from-amber-400 via-yellow-400 to-orange-400',
-    subtitle: 'Hypnotic kinetic desk art rocking continuously in natural window sunlight or lamp illumination. Zero charging, zero cords, pure calm.',
+    title: 'Solar Wobbler.',
+    highlight: 'Kinetic Calm.',
+    subtitle:
+      'Light-powered perpetual desk companion that sways softly in natural window sunlight or desk lamp light. Zero charging, zero cables.',
     cta: 'Discover Wobbler',
     ctaLink: '/solar-wobbler',
-    secondaryCta: 'Order Direct (৳)',
-    secondaryCtaLink: '/solar-wobbler#products',
+    secondaryCta: 'Order Direct',
+    secondaryCtaLink: '/solar-wobbler#models',
     image: solarWobblerMonkeyImg,
-    frameTitle: 'Solar Wobbler',
-    frameSub: 'Natural Window Sunlight Active',
-    frameTag: 'Living Art',
+    frameTitle: 'Solar Kinetic Object',
+    frameSpec: 'Dual Edition: Monkey & Sunny Bear',
+    priceTag: 'Kinetic Series',
   },
 ];
 
-export default function HeroCarousel({ darkMode: propDarkMode }) {
+export default function HeroCarousel() {
+  const [slides, setSlides] = useState(CURATED_SLIDES);
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [visitedSlides, setVisitedSlides] = useState(() => new Set([0]));
   const [activeWobblerIndex, setActiveWobblerIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
-  useEffect(() => {
-    setVisitedSlides((prev) => {
-      if (prev.has(currentSlide)) return prev;
-      const next = new Set(prev);
-      next.add(currentSlide);
-      return next;
-    });
-  }, [currentSlide]);
+  const stageRef = useParallaxStage({ maxRotate: 6, damping: 0.08 });
+  const { allow3D } = useMotionSafe();
 
-  // Synchronized theme detection (supports prop + .dark html class)
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof propDarkMode === 'boolean') return propDarkMode;
-    if (typeof document !== 'undefined') {
-      return document.documentElement.classList.contains('dark');
-    }
-    return true;
-  });
+  const touchStartX = useRef(0);
+  const mouseDownX = useRef(null);
 
+  // Load unlimited admin-configured hero items when available (curated slides are fallback only)
   useEffect(() => {
-    if (typeof propDarkMode === 'boolean') {
-      setIsDark(propDarkMode);
-      return;
-    }
-    const checkTheme = () => {
-      setIsDark(document.documentElement.classList.contains('dark'));
+    let active = true;
+    api
+      .get('/hero-items')
+      .then((res) => {
+        if (!active) return;
+        const rows = res.data?.data || res.data || [];
+        if (!Array.isArray(rows) || rows.length === 0) return;
+
+        const apiSlides = rows
+          .map((item) => {
+            const p = item?.product;
+            const customUrl = item?.customImage?.url;
+            const prodImgs = p?.images || [];
+            const chosenImg = prodImgs[item?.imageIndex || 0] || prodImgs[0];
+            const isWobbler =
+              item?.slideType === 'solar-wobbler' ||
+              p?.category === 'solar-wobbler' ||
+              (item?.ctaLink || '').includes('/solar-wobbler');
+            const isGeneral = item?.slideType === 'general';
+
+            const rawUrl =
+              customUrl ||
+              chosenImg?.urls?.large ||
+              chosenImg?.urls?.medium ||
+              chosenImg?.url ||
+              (isWobbler ? solarWobblerMonkeyImg : isGeneral ? heroSwissGalleryImg : '');
+
+            if (!rawUrl) return null;
+
+            const categoryLabel = (p?.category || 'EXHIBITION').toUpperCase().replace(/-/g, ' ');
+            const finalImage =
+              typeof rawUrl === 'string' && rawUrl.includes('cloudinary.com')
+                ? optimizeCloudinaryUrl(rawUrl, 'large')
+                : rawUrl;
+
+            return {
+              id: `hero-api-${item._id}`,
+              slideType: item.slideType || 'product',
+              isSpecial: isWobbler && !customUrl && !chosenImg,
+              eyebrow:
+                item.eyebrow ||
+                (isGeneral
+                  ? '300 GSM ARCHIVAL MATTE · 64 DISTRICTS DELIVERY'
+                  : isWobbler
+                  ? '100% LIGHT-POWERED · ZERO BATTERIES'
+                  : `${categoryLabel} · CURATED DROP`),
+              title: item.title || p?.name || 'Curated Gallery Print.',
+              highlight: item.highlight || 'Gallery Edition.',
+              subtitle:
+                item.subtitle ||
+                'Museum-grade 300 GSM archival matte print engineered with deep pigment blacks and optional solid framing.',
+              cta:
+                item.ctaText ||
+                (isWobbler ? 'Discover Wobbler' : isGeneral ? 'Shop All Posters' : 'Inspect Print'),
+              ctaLink:
+                item.ctaLink ||
+                (isWobbler
+                  ? '/solar-wobbler'
+                  : p?._id
+                  ? `/products/${p._id}`
+                  : '/products'),
+              secondaryCta:
+                item.secondaryCtaText ||
+                (isWobbler ? 'Order Direct' : p?.category ? 'View Category' : 'Explore Catalog'),
+              secondaryCtaLink:
+                item.secondaryCtaLink ||
+                (isWobbler
+                  ? '/solar-wobbler#models'
+                  : p?.category
+                  ? `/products?category=${p.category}`
+                  : '/products'),
+              image: finalImage,
+              frameTitle: item.frameTitle || p?.name || item.title,
+              frameSpec: item.frameSpec || '300 GSM Archival Pigment',
+              priceTag:
+                item.priceTag ||
+                (p?.basePrice ? `From ৳${p.basePrice}` : 'Studio Print'),
+            };
+          })
+          .filter(Boolean);
+
+        if (apiSlides.length > 0) {
+          const hasGeneralOverride = apiSlides.some((s) => s.slideType === 'general');
+          const combined = hasGeneralOverride
+            ? apiSlides
+            : [CURATED_SLIDES[0], ...apiSlides];
+
+          const numbered = combined.map((s, idx) => ({
+            ...s,
+            plate: `EXHIBITION · ${String(idx + 1).padStart(2, '0')}`,
+          }));
+
+          setSlides(numbered);
+          setCurrentSlide(0);
+        }
+      })
+      .catch(() => {
+        // Silent fallback to curated slides
+      });
+    return () => {
+      active = false;
     };
-    checkTheme();
-    const observer = new MutationObserver(checkTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, [propDarkMode]);
+  }, []);
 
-  // Smooth auto-advance
+  // Auto-advance timer
   useEffect(() => {
-    if (isPaused) return;
+    if (isPaused || slides.length <= 1) return;
     const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (document.hidden) return;
       setCurrentSlide((prev) => (prev + 1) % slides.length);
-    }, 7000);
+    }, 6500);
     return () => clearInterval(timer);
-  }, [currentSlide, isPaused]);
+  }, [isPaused, slides.length]);
 
-  // Wobbler auto-cycle
+  const safeIndex = currentSlide < slides.length ? currentSlide : 0;
+
+  // Cycle wobbler edition when special slide is active
   useEffect(() => {
-    if (slides[currentSlide]?.isSpecial) {
-      const wobblerTimer = setInterval(() => {
-        setActiveWobblerIndex((prev) => (prev + 1) % WOBBLER_MODELS.length);
-      }, 4500);
-      return () => clearInterval(wobblerTimer);
-    }
-  }, [currentSlide]);
+    if (!slides[safeIndex]?.isSpecial) return;
+    const t = setInterval(() => {
+      setActiveWobblerIndex((prev) => (prev + 1) % WOBBLER_MODELS.length);
+    }, 4000);
+    return () => clearInterval(t);
+  }, [safeIndex, slides]);
 
-  const goToSlide = (index) => {
-    setCurrentSlide(index);
-  };
+  const slide = slides[safeIndex] || slides[0];
+  const displayImage = slide.isSpecial ? WOBBLER_MODELS[activeWobblerIndex].image : slide.image;
 
-  const nextSlide = () => {
-    setCurrentSlide((prev) => (prev + 1) % slides.length);
-  };
-
-  const prevSlide = () => {
-    setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
-  };
-
-  const slide = slides[currentSlide];
-  const activeWobbler = WOBBLER_MODELS[activeWobblerIndex];
-
-  // Touch swipe support optimized for mobile
-  const touchStartX = useRef(null);
-  const touchEndX = useRef(null);
-  const touchStartY = useRef(null);
-  const touchEndY = useRef(null);
-  const isSwiping = useRef(false);
+  const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % slides.length);
+  const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
 
   const handleTouchStart = (e) => {
-    if (!e.touches || e.touches.length === 0) return;
     touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
-    touchEndX.current = e.touches[0].clientX;
-    touchEndY.current = e.touches[0].clientY;
-    isSwiping.current = false;
   };
-
-  const handleTouchMove = (e) => {
-    if (!e.touches || e.touches.length === 0) return;
-    touchEndX.current = e.touches[0].clientX;
-    touchEndY.current = e.touches[0].clientY;
-    const diffX = touchStartX.current - touchEndX.current;
-    if (Math.abs(diffX) > 10) isSwiping.current = true;
-  };
-
-  const handleTouchEnd = () => {
-    if (touchStartX.current === null || touchEndX.current === null) return;
-    const diffX = touchStartX.current - touchEndX.current;
-    const diffY = touchStartY.current - touchEndY.current;
-    const minSwipeDistance = 30;
-
-    if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > minSwipeDistance) {
-      if (diffX > 0) nextSlide();
+  const handleTouchEnd = (e) => {
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    if (Math.abs(dx) > 48) {
+      if (dx < 0) nextSlide();
       else prevSlide();
     }
-    touchStartX.current = null;
-    touchEndX.current = null;
-    touchStartY.current = null;
-    touchEndY.current = null;
-    setTimeout(() => {
-      isSwiping.current = false;
-    }, 150);
+  };
+  const handleMouseDown = (e) => {
+    mouseDownX.current = e.clientX;
+  };
+  const handleMouseUp = (e) => {
+    if (mouseDownX.current === null) return;
+    const dx = e.clientX - mouseDownX.current;
+    mouseDownX.current = null;
+    if (Math.abs(dx) > 64) {
+      if (dx < 0) nextSlide();
+      else prevSlide();
+    }
   };
 
   return (
     <section
-      className={`relative min-h-[520px] sm:min-h-[600px] lg:min-h-[680px] overflow-hidden transition-colors duration-500 flex items-center select-none ${
-        isDark ? 'bg-[#0B0B10] text-[#F0EDE8]' : 'bg-[#F9FAFB] text-[#0B0B10]'
-      }`}
+      ref={stageRef}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      aria-label="Poster & Kinetic Art Showcase"
+      onMouseDown={handleMouseDown}
+      onMouseUp={handleMouseUp}
+      aria-label="Featured Exhibitions"
+      className="relative bg-canvas border-b border-grid overflow-hidden select-none"
+      style={{
+        '--rx': '0deg',
+        '--ry': '0deg',
+        '--px': '0px',
+        '--py': '0px',
+        '--sheen-x': '50%',
+        '--sheen-y': '50%',
+        '--scroll-p': '0',
+      }}
     >
-      {/* ───────────────────────────────────────────────────────────────────
-          Zero-Flicker Background Stack
-          ─────────────────────────────────────────────────────────────────── */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {slides.map((s, idx) => {
-          const isActive = idx === currentSlide;
-          const shouldRender = isActive || visitedSlides.has(idx);
-          const bgImg = s.isSpecial ? activeWobbler.image : s.image;
-          return (
-            <div
-              key={s.id}
-              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                isActive ? 'opacity-100' : 'opacity-0'
-              }`}
-            >
-              {shouldRender && (
-                <img
-                  src={bgImg}
-                  alt=""
-                  aria-hidden="true"
-                  loading="lazy"
-                  decoding="async"
-                  className={`w-full h-full object-cover object-center filter blur-2xl scale-105 ${
-                    isDark ? 'opacity-20' : 'opacity-10'
-                  }`}
-                />
-              )}
-            </div>
-          );
-        })}
+      {/* Plane 0: Architectural Drafting Grid (-40px Z) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 swiss-grid-bg opacity-55 pointer-events-none"
+        style={
+          allow3D
+            ? {
+                transform: 'translate3d(calc(var(--px) * -0.4), calc(var(--py) * -0.4), -40px)',
+              }
+            : undefined
+        }
+      />
 
-        {/* Ambient Gradient Overlays for Guaranteed Text Legibility */}
-        <div
-          className={`absolute inset-0 transition-colors duration-500 ${
-            isDark
-              ? 'bg-gradient-to-r from-[#0B0B10] via-[#0B0B10]/95 to-[#0B0B10]/40'
-              : 'bg-gradient-to-r from-[#F9FAFB] via-[#F9FAFB]/95 to-[#F9FAFB]/30'
-          }`}
-        />
-        <div
-          className={`absolute inset-0 ${
-            isDark
-              ? 'bg-gradient-to-t from-[#0B0B10] via-transparent to-[#0B0B10]/50'
-              : 'bg-gradient-to-t from-[#F9FAFB] via-transparent to-[#F9FAFB]/40'
-          }`}
-        />
-      </div>
+      <div className="relative max-w-rail mx-auto border-x border-subtle">
+        <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[560px] lg:min-h-[680px]">
+          {/* Left Editorial Column (Plane 3 Typography + Controls) */}
+          <div className="lg:col-span-6 p-6 sm:p-10 lg:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-subtle bg-canvas/90 relative z-10">
+            <RegistrationCrosshair position="top-left" accent />
 
-      {/* ───────────────────────────────────────────────────────────────────
-          Main Content & Visual Stage (Clean, Frameless Layout)
-          ─────────────────────────────────────────────────────────────────── */}
-      <div className="relative z-10 w-full py-8 sm:py-14 lg:py-18">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-          <div className="grid lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
-            
-            {/* Left Column: Editorial Copy */}
-            <div className="lg:col-span-7 max-w-2xl text-left">
-              {/* Eyebrow Badge */}
-              <div
-                className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-full text-[10px] sm:text-xs font-semibold tracking-wider uppercase mb-3 sm:mb-4 backdrop-blur-md border transition-colors duration-300 ${
-                  isDark
-                    ? 'bg-white/5 border-white/10 text-white/90'
-                    : 'bg-black/5 border-black/10 text-gray-800'
-                }`}
-              >
-                {slide.isSpecial ? (
-                  <FiSun className="w-3.5 h-3.5 text-amber-500 animate-spin" style={{ animationDuration: '12s' }} />
-                ) : (
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                )}
-                <span>{slide.eyebrow}</span>
-              </div>
-
-              {/* Title & Highlight */}
-              <h1
-                className={`text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold font-heading mb-2.5 sm:mb-4 leading-[1.12] tracking-tight transition-colors duration-300 ${
-                  isDark ? 'text-white' : 'text-gray-950'
-                }`}
-              >
-                {slide.title}{' '}
-                <span className={`text-transparent bg-clip-text bg-gradient-to-r ${slide.highlightGradient}`}>
-                  {slide.highlight}
+            <div className="flex items-center justify-between gap-4 border-b border-subtle pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2 h-2 bg-vermilion inline-block" aria-hidden="true" />
+                <span className="font-mono text-[11px] uppercase tracking-widest text-ink font-semibold tabular-nums">
+                  {slide.plate}
                 </span>
+              </div>
+              <span className="font-mono text-[11px] uppercase tracking-widest text-ink-muted hidden sm:inline">
+                {slide.eyebrow}
+              </span>
+            </div>
+
+            <div
+              className="my-auto py-4"
+              style={
+                allow3D
+                  ? {
+                      transform: 'translate3d(calc(var(--px) * 0.35), calc(var(--py) * 0.35), 36px)',
+                    }
+                  : undefined
+              }
+            >
+              <p className="font-mono text-xs uppercase tracking-widest text-vermilion mb-3 sm:hidden">
+                {slide.eyebrow}
+              </p>
+
+              <h1 className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[0.98] text-ink mb-5">
+                {slide.title}{' '}
+                <span className="block text-vermilion mt-1">{slide.highlight}</span>
               </h1>
 
-              {/* Subtitle */}
-              <p
-                className={`text-xs sm:text-base lg:text-lg mb-5 sm:mb-7 max-w-xl leading-relaxed line-clamp-2 sm:line-clamp-none transition-colors duration-300 ${
-                  isDark ? 'text-white/85' : 'text-gray-700'
-                }`}
-              >
+              <p className="text-base sm:text-lg text-ink-secondary leading-relaxed max-w-lg mb-8">
                 {slide.subtitle}
               </p>
 
-              {/* Wobbler Model Switcher (Only on Wobbler slide) */}
               {slide.isSpecial && (
-                <div
-                  className={`mb-5 p-1 rounded-2xl border backdrop-blur-md inline-flex items-center gap-1 transition-colors duration-300 ${
-                    isDark ? 'bg-white/5 border-white/10' : 'bg-black/5 border-black/10'
-                  }`}
-                >
-                  {WOBBLER_MODELS.map((model, idx) => {
-                    const isSelected = activeWobblerIndex === idx;
-                    return (
-                      <button
-                        key={model.id}
-                        type="button"
-                        onClick={() => {
-                          if (!isSwiping.current) setActiveWobblerIndex(idx);
-                        }}
-                        className={`min-h-[44px] px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
-                          isSelected
-                            ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-gray-950 shadow-md font-bold'
-                            : isDark
-                            ? 'text-white/80 hover:text-white'
-                            : 'text-gray-800 hover:text-gray-950'
-                        }`}
-                      >
-                        <span>{model.badge}</span>
-                        {isSelected && <FiCheck className="w-3.5 h-3.5" />}
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap gap-2 mb-6">
+                  {WOBBLER_MODELS.map((model, idx) => (
+                    <button
+                      key={model.id}
+                      type="button"
+                      onClick={() => setActiveWobblerIndex(idx)}
+                      className={`min-h-[40px] px-3.5 py-2 border font-mono text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                        activeWobblerIndex === idx
+                          ? 'bg-ink text-canvas border-ink'
+                          : 'bg-surface text-ink border-subtle hover:border-grid'
+                      }`}
+                    >
+                      <LuSun className="w-3.5 h-3.5 text-vermilion" aria-hidden="true" />
+                      <span>{model.name}</span>
+                    </button>
+                  ))}
                 </div>
               )}
 
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2.5 sm:gap-4">
+              <div className="flex flex-wrap items-center gap-3">
                 <Link
                   to={slide.ctaLink}
-                  onClick={(e) => {
-                    if (isSwiping.current) e.preventDefault();
-                  }}
-                  className={`inline-flex items-center justify-center min-h-[44px] gap-1.5 sm:gap-2 px-5 sm:px-8 py-2.5 sm:py-3.5 rounded-full font-semibold text-xs sm:text-base transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] shadow-md cursor-pointer ${
-                    slide.isSpecial
-                      ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-gray-950 font-bold shadow-amber-500/30 hover:shadow-amber-500/50'
-                      : isDark
-                      ? 'bg-white text-gray-950 hover:bg-gray-100 shadow-white/10'
-                      : 'bg-gray-950 text-white hover:bg-gray-800 shadow-gray-400/40'
-                  }`}
+                  className="min-h-[48px] px-6 py-3 bg-vermilion text-white hover:bg-vermilion-hover font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-2.5 rounded-control transition-colors"
                 >
                   <span>{slide.cta}</span>
-                  <FiArrowRight className="w-3.5 sm:w-4 h-3.5 sm:h-4" />
+                  <LuArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
 
-                {slide.secondaryCta && (
-                  <Link
-                    to={slide.secondaryCtaLink}
-                    onClick={(e) => {
-                      if (isSwiping.current) e.preventDefault();
-                    }}
-                    className={`inline-flex items-center justify-center min-h-[44px] gap-1.5 sm:gap-2 px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-full font-medium text-xs sm:text-base border backdrop-blur-md transition-all duration-200 cursor-pointer ${
-                      isDark
-                        ? 'text-white/95 bg-white/5 hover:bg-white/10 border-white/15 hover:border-white/30'
-                        : 'text-gray-900 bg-white/90 hover:bg-white border-gray-300 hover:border-gray-400 shadow-sm'
-                    }`}
-                  >
-                    {slide.isSpecial && <FiZap className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-amber-500" />}
-                    <span>{slide.secondaryCta}</span>
-                  </Link>
-                )}
-              </div>
-
-              {/* Minimal Trust Strip (Delivery within 2 to 5 days, no wood specs, no ratings) */}
-              <div
-                className={`mt-6 sm:mt-10 pt-4 sm:pt-6 border-t flex flex-wrap items-center gap-3.5 sm:gap-6 text-[11px] sm:text-xs font-medium transition-colors duration-300 ${
-                  isDark ? 'border-white/15 text-white/80' : 'border-gray-200 text-gray-700'
-                }`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <FiTruck className={`w-3.5 sm:w-4 h-3.5 sm:h-4 ${isDark ? 'text-white/80' : 'text-gray-800'}`} />
-                  <span>Delivery within 2 to 5 days</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <FiShield className={`w-3.5 sm:w-4 h-3.5 sm:h-4 ${isDark ? 'text-white/80' : 'text-gray-800'}`} />
-                  <span>Cash on Delivery</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span>🇧🇩</span>
-                  <span>All 64 Districts</span>
-                </div>
+                <Link
+                  to={slide.secondaryCtaLink}
+                  className="min-h-[48px] px-6 py-3 bg-transparent text-ink border border-grid hover:bg-ink hover:text-canvas font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-2 rounded-control transition-colors"
+                >
+                  <span>{slide.secondaryCta}</span>
+                </Link>
               </div>
             </div>
 
-            {/* Right Column: Sleek Modern Showcase Card (No wooden frame, no mat board) */}
-            <div className="lg:col-span-5 flex items-center justify-center mt-4 sm:mt-6 lg:mt-0">
-              <div className="relative w-full max-w-[210px] sm:max-w-[280px] lg:max-w-sm xl:max-w-md aspect-[4/5]">
-                
-                {/* ─────────────────────────────────────────────────────────────
-                    STAGE A: POSTER SLIDES — MODERN BORDERLESS CARD
-                    Solid wooden frame & passe-partout mat board DELETED
-                    ───────────────────────────────────────────────────────────── */}
-                <div
-                  className={`absolute inset-0 transition-opacity duration-500 ${
-                    !slide.isSpecial ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'
-                  }`}
+            {/* Bottom Slide Telemetry & Controls */}
+            <div className="pt-6 mt-6 border-t border-subtle flex items-center justify-between gap-4">
+              <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                {slides.map((s, idx) => {
+                  const active = idx === safeIndex;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setCurrentSlide(idx)}
+                      aria-label={`Go to exhibition slide ${idx + 1}: ${s.title}`}
+                      className="min-h-[36px] flex-1 min-w-[6px] flex items-center cursor-pointer group"
+                    >
+                      <span
+                        className={`block w-full h-[3px] transition-colors ${
+                          active ? 'bg-vermilion' : 'bg-subtle group-hover:bg-ink-muted'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsPaused((p) => !p)}
+                  aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
+                  className="min-w-[40px] min-h-[40px] border border-subtle hover:border-grid inline-flex items-center justify-center text-ink cursor-pointer"
                 >
-                  {/* Ambient Soft Glow Behind Card */}
-                  <div
-                    className={`absolute -inset-3 rounded-3xl blur-2xl transition-opacity duration-700 pointer-events-none ${
-                      isDark ? 'bg-purple-600/20 opacity-60' : 'bg-gray-400/20 opacity-30'
-                    }`}
+                  {isPaused ? (
+                    <LuPlay className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <LuPause className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={prevSlide}
+                  aria-label="Previous slide"
+                  className="min-w-[40px] min-h-[40px] border border-subtle hover:border-grid inline-flex items-center justify-center text-ink cursor-pointer"
+                >
+                  <LuChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextSlide}
+                  aria-label="Next slide"
+                  className="min-w-[40px] min-h-[40px] border border-subtle hover:border-grid inline-flex items-center justify-center text-ink cursor-pointer"
+                >
+                  <LuChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right 2.5D Multi-Plane Framed Artwork Stage */}
+          <div className="lg:col-span-6 p-6 sm:p-10 lg:p-12 bg-surface flex items-center justify-center relative perspective-1400 overflow-hidden">
+            <RegistrationCrosshair position="bottom-right" />
+
+            {/* Plane 1: Cast Shadow & Structural Backdrop (-15px Z) */}
+            <div
+              aria-hidden="true"
+              className="w-[78%] max-w-[400px] aspect-[4/5] border border-grid/30 bg-muted-bg/60 absolute pointer-events-none"
+              style={
+                allow3D
+                  ? {
+                      transform:
+                        'translate3d(calc(var(--px) * -0.5 + 16px), calc(var(--py) * -0.5 + 16px), -15px)',
+                    }
+                  : { transform: 'translate(12px, 12px)' }
+              }
+            />
+
+            {/* Plane 2: Theme-Adaptive Museum Frame & Integrated Exhibition Placard (0px Z) */}
+            <div
+              className="relative w-full max-w-[420px] bg-[#111111] dark:bg-[#1C1C20] border border-grid p-2.5 sm:p-3 shadow-frame preserve-3d will-change-transform"
+              style={
+                allow3D
+                  ? {
+                      transform: 'rotateX(var(--rx)) rotateY(var(--ry)) translateZ(0)',
+                    }
+                  : undefined
+              }
+            >
+              {/* Inner archival matboard */}
+              <div className="bg-canvas border border-subtle p-2 sm:p-2.5 flex flex-col gap-2.5">
+                {/* Artwork Viewport */}
+                <div className="relative w-full aspect-[4/5] overflow-hidden bg-muted-bg border border-subtle">
+                  <img
+                    src={displayImage}
+                    alt={`${slide.frameTitle} — VYBE Wall Art Exhibition Bangladesh`}
+                    fetchpriority={safeIndex === 0 ? 'high' : 'auto'}
+                    loading="eager"
+                    draggable={false}
+                    className="absolute inset-0 w-full h-full object-cover"
                   />
 
-                  {/* Physical Picture Frame with Gallery Moulding */}
-                  <div
-                    className={`relative w-full h-full p-2 sm:p-3.5 rounded-sm sm:rounded-md transition-all duration-500 ${
-                      isDark
-                        ? 'bg-[#18181b] border-[8px] sm:border-[12px] border-[#121214] ring-1 ring-white/15 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.85)]'
-                        : 'bg-[#FDFBF7] border-[8px] sm:border-[12px] border-[#1c1917] ring-1 ring-black/10 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.25)]'
-                    }`}
-                  >
-                    {/* Passe-Partout / Museum Mat Board */}
+                  {/* Subtle inverse anti-glare acrylic sheen */}
+                  {allow3D && (
                     <div
-                      className={`relative w-full h-full p-1.5 sm:p-2.5 rounded-[2px] transition-colors duration-500 overflow-hidden ${
-                        isDark ? 'bg-[#1f1f23] shadow-inner' : 'bg-[#FAF8F5] shadow-inner'
-                      }`}
-                    >
-                      {/* Inner Framed Poster Window */}
-                      <div className="relative w-full h-full overflow-hidden border border-black/20 shadow-md">
-                        {slides.filter((s) => !s.isSpecial).map((s) => {
-                          const isCurrent = s.id === slide.id;
-                          return (
-                            <div
-                              key={s.id}
-                              className={`absolute inset-0 transition-opacity duration-500 ease-in-out ${
-                                isCurrent ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'
-                              }`}
-                            >
-                              <img
-                                src={s.image}
-                                alt={s.frameTitle}
-                                width="448"
-                                height="560"
-                                loading={s.id === 'anime' ? 'eager' : 'lazy'}
-                                fetchpriority={s.id === 'anime' ? 'high' : undefined}
-                                decoding={s.id === 'anime' ? 'sync' : 'async'}
-                                className="w-full h-full object-cover object-center"
-                              />
-                            </div>
-                          );
-                        })}
-
-                        {/* Acrylic Glass Specular Glare */}
-                        <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/12 to-transparent pointer-events-none z-20" />
-
-                        {/* Plaque Gradient Vignette */}
-                        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none z-20" />
-
-                        {/* Museum Plaque */}
-                        <div className="absolute bottom-2 inset-x-2 z-30 flex items-center justify-between p-1.5 sm:p-2 rounded-lg bg-black/75 backdrop-blur-md border border-white/15 text-left text-white shadow-md">
-                          <div className="min-w-0 pr-1.5">
-                            <p className="text-[9px] sm:text-[11px] font-bold tracking-wide truncate">
-                              {slide.frameTitle}
-                            </p>
-                            <p className="text-[8px] sm:text-[9px] text-white/85 truncate">
-                              {slide.frameSub}
-                            </p>
-                          </div>
-                          <span className="flex-shrink-0 px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold uppercase tracking-wider bg-white/15 text-white border border-white/20">
-                            Framed Art
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          'radial-gradient(circle 280px at var(--sheen-x) var(--sheen-y), rgba(255,255,255,0.18), transparent 65%)',
+                      }}
+                    />
+                  )}
                 </div>
 
-                {/* ─────────────────────────────────────────────────────────────
-                    STAGE B: SOLAR WOBBLER — FRAMELESS KINETIC ART SHOWCASE
-                    ───────────────────────────────────────────────────────────── */}
-                <div
-                  className={`absolute inset-0 transition-opacity duration-500 ${
-                    slide.isSpecial ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'
-                  }`}
-                >
-                  {/* Ambient Golden Sunburst Glow */}
-                  <div className="absolute -inset-4 rounded-3xl bg-gradient-to-tr from-amber-500/30 via-yellow-400/20 to-transparent blur-2xl pointer-events-none" />
-
-                  {/* Frameless Kinetic Card */}
-                  <div className="relative w-full h-full rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-amber-400/40 bg-gradient-to-b from-amber-500/10 via-black/40 to-black/80 backdrop-blur-xl shadow-2xl shadow-amber-500/20 p-2 sm:p-3 flex flex-col justify-between">
-                    
-                    {/* Living Kinetic Motion Visual (CSS GPU Pendulum Sway only when active) */}
-                    <div className="relative w-full flex-1 rounded-xl sm:rounded-2xl overflow-hidden bg-stone-900/60 flex items-center justify-center">
-                      <div className={`w-full h-full ${slide.isSpecial ? 'vybe-wobble-sway' : ''}`}>
-                        <img
-                          src={activeWobbler.image}
-                          alt={activeWobbler.name}
-                          width="448"
-                          height="560"
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover object-center"
-                        />
-                      </div>
-
-                      {/* Natural Sunlight Pill Badge */}
-                      <div className="absolute top-2.5 left-2.5 bg-black/65 backdrop-blur-md border border-amber-300/40 rounded-full px-2.5 py-0.5 flex items-center gap-1.5 text-[9px] sm:text-[10px] text-yellow-300 font-bold shadow-md">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        <span>Real Sunlight Active</span>
-                      </div>
-
-                      {/* Frameless Soft Vignette */}
-                      <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none" />
-
-                      {/* Model Tag Plaque */}
-                      <div className="absolute bottom-2.5 inset-x-2.5 z-20 flex items-center justify-between p-2 rounded-xl bg-black/75 backdrop-blur-md border border-amber-400/30 text-left text-white shadow-md">
-                        <div>
-                          <p className="text-[10px] sm:text-xs font-bold text-amber-300">
-                            {activeWobbler.name}
-                          </p>
-                          <p className="text-[8px] sm:text-[9px] text-white/70">
-                            Zero Batteries · Endless Sway
-                          </p>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full text-[8px] sm:text-[9px] font-bold uppercase tracking-wider bg-gradient-to-r from-amber-400 to-orange-500 text-gray-950 shadow-sm">
-                          Kinetic Art
-                        </span>
-                      </div>
+                {/* Docked Exhibition Placard (Zero overlap over artwork) */}
+                <div className="border-t border-subtle pt-2.5 px-1 flex items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-vermilion inline-flex items-center gap-1 font-semibold">
+                        <LuSparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{slide.priceTag}</span>
+                      </span>
                     </div>
+                    <p className="font-display text-sm font-bold text-ink truncate">
+                      {slide.frameTitle}
+                    </p>
+                    <p className="font-mono text-[10px] text-ink-muted truncate">
+                      {slide.frameSpec}
+                    </p>
                   </div>
-                </div>
 
+                  <span className="font-mono text-[11px] text-ink-muted tabular-nums shrink-0 border border-subtle bg-surface px-2 py-1">
+                    {String(safeIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+                  </span>
+                </div>
               </div>
             </div>
-
           </div>
         </div>
-      </div>
-
-      {/* Desktop Chevron Navigation */}
-      <button
-        onClick={prevSlide}
-        className={`hidden md:flex absolute left-4 lg:left-8 top-1/2 -translate-y-1/2 z-20 w-10 h-10 lg:w-11 lg:h-11 rounded-full border backdrop-blur-md transition-all hover:scale-105 active:scale-95 cursor-pointer items-center justify-center ${
-          isDark
-            ? 'bg-white/5 hover:bg-white/15 text-white/80 hover:text-white border-white/10'
-            : 'bg-white/80 hover:bg-white text-gray-800 border-gray-300 shadow-md'
-        }`}
-        aria-label="Previous slide"
-      >
-        <FiChevronLeft className="w-5 h-5" />
-      </button>
-
-      <button
-        onClick={nextSlide}
-        className={`hidden md:flex absolute right-4 lg:right-8 top-1/2 -translate-y-1/2 z-20 w-10 h-10 lg:w-11 lg:h-11 rounded-full border backdrop-blur-md transition-all hover:scale-105 active:scale-95 cursor-pointer items-center justify-center ${
-          isDark
-            ? 'bg-white/5 hover:bg-white/15 text-white/80 hover:text-white border-white/10'
-            : 'bg-white/80 hover:bg-white text-gray-800 border-gray-300 shadow-md'
-        }`}
-        aria-label="Next slide"
-      >
-        <FiChevronRight className="w-5 h-5" />
-      </button>
-
-      {/* Modern Control Bar: Dots + Pause/Play (44x44 accessible tap targets) */}
-      <div
-        className={`absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border backdrop-blur-xl shadow-lg transition-colors duration-300 ${
-          isDark ? 'bg-black/60 border-white/15 text-white' : 'bg-white/90 border-black/15 text-gray-900 shadow-md'
-        }`}
-      >
-        <button
-          onClick={() => setIsPaused((v) => !v)}
-          className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full transition-colors cursor-pointer ${
-            isDark ? 'text-white/85 hover:text-white hover:bg-white/10' : 'text-gray-700 hover:text-gray-950 hover:bg-black/5'
-          }`}
-          aria-label={isPaused ? 'Resume autoplay' : 'Pause autoplay'}
-          title={isPaused ? 'Resume' : 'Pause'}
-        >
-          {isPaused ? <FiPlay className="w-3.5 h-3.5" /> : <FiPause className="w-3.5 h-3.5" />}
-        </button>
-
-        <div className={`h-3 w-px mx-0.5 ${isDark ? 'bg-white/20' : 'bg-black/20'}`} />
-
-        {slides.map((s, index) => {
-          const isActive = index === currentSlide;
-          return (
-            <button
-              key={s.id}
-              onClick={() => goToSlide(index)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full cursor-pointer"
-              aria-label={`Go to slide ${index + 1}: ${s.category}`}
-              aria-current={isActive ? 'true' : undefined}
-            >
-              <span
-                className={`block h-2 rounded-full transition-all duration-300 ${
-                  isActive
-                    ? isDark
-                      ? 'w-6 bg-white shadow-sm'
-                      : 'w-6 bg-gray-950 shadow-sm'
-                    : isDark
-                    ? 'w-2 bg-white/45 hover:bg-white/70'
-                    : 'w-2 bg-black/35 hover:bg-black/60'
-                }`}
-              />
-            </button>
-          );
-        })}
       </div>
     </section>
   );

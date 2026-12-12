@@ -1,196 +1,118 @@
-import { motion, AnimatePresence } from 'framer-motion';
-import { useLocation } from 'react-router-dom';
+import { m } from 'framer-motion';
+import { EASE_EXPO_OUT, DURATION, useMotionSafe } from '../motion/motionTokens';
 
-/**
- * PageTransition Component
- * 
- * Wraps page content to provide smooth transitions between routes.
- * Makes the site feel like a cohesive app rather than separate pages.
- * 
- * Usage in App.jsx:
- * <AnimatePresence mode="wait">
- *   <Routes location={location} key={location.pathname}>
- *     <Route path="/" element={<PageTransition><Home /></PageTransition>} />
- *     <Route path="/products" element={<PageTransition><Products /></PageTransition>} />
- *   </Routes>
- * </AnimatePresence>
- */
-
-// Page transition variants
 const pageVariants = {
-  initial: {
-    opacity: 0,
-    y: 20,
-  },
+  initial: { opacity: 0, y: 12 },
   enter: {
     opacity: 1,
     y: 0,
-    transition: {
-      duration: 0.4,
-      ease: [0.6, 0.05, 0.01, 0.9],
-      staggerChildren: 0.1,
-    },
+    transition: { duration: DURATION.normal, ease: EASE_EXPO_OUT },
   },
   exit: {
     opacity: 0,
-    y: -20,
-    transition: {
-      duration: 0.3,
-      ease: [0.6, 0.05, 0.01, 0.9],
-    },
+    y: -8,
+    transition: { duration: DURATION.fast, ease: EASE_EXPO_OUT },
   },
 };
 
 const PageTransition = ({ children }) => {
+  const { reduced } = useMotionSafe();
+  if (reduced) return <>{children}</>;
+
   return (
-    <motion.div
-      initial="initial"
-      animate="enter"
-      exit="exit"
-      variants={pageVariants}
-    >
+    <m.div initial="initial" animate="enter" exit="exit" variants={pageVariants}>
       {children}
-    </motion.div>
+    </m.div>
   );
 };
 
-/**
- * ScrollReveal Component
- * 
- * Reveals elements as user scrolls down the page.
- * Perfect for product cards, category titles, etc.
- * 
- * Usage:
- * <ScrollReveal>
- *   <ProductCard {...product} />
- * </ScrollReveal>
- */
-export const ScrollReveal = ({ 
-  children, 
-  direction = 'up', // 'up', 'down', 'left', 'right', 'scale'
+export const ScrollReveal = ({
+  children,
+  direction = 'up',
   delay = 0,
   className = '',
 }) => {
-  const directionVariants = {
-    up: {
-      hidden: { opacity: 0, y: 50 },
-      visible: { opacity: 1, y: 0 },
-    },
-    down: {
-      hidden: { opacity: 0, y: -50 },
-      visible: { opacity: 1, y: 0 },
-    },
-    left: {
-      hidden: { opacity: 0, x: -50 },
-      visible: { opacity: 1, x: 0 },
-    },
-    right: {
-      hidden: { opacity: 0, x: 50 },
-      visible: { opacity: 1, x: 0 },
-    },
-    scale: {
-      hidden: { opacity: 0, scale: 0.8 },
-      visible: { opacity: 1, scale: 1 },
-    },
-  };
+  const { reduced } = useMotionSafe();
+  if (reduced) return <div className={className}>{children}</div>;
 
-  const selectedVariant = directionVariants[direction] || directionVariants.up;
+  const offsets = {
+    up: { y: 20, x: 0 },
+    down: { y: -20, x: 0 },
+    left: { y: 0, x: -20 },
+    right: { y: 0, x: 20 },
+    scale: { y: 0, x: 0 },
+  };
+  const offset = offsets[direction] || offsets.up;
 
   return (
-    <motion.div
+    <m.div
       className={className}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: '-100px' }}
-      variants={selectedVariant}
-      transition={{
-        duration: 0.6,
-        delay,
-        ease: [0.6, 0.05, 0.01, 0.9],
-      }}
+      initial={{ opacity: 0, ...offset }}
+      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: DURATION.editorial, delay, ease: EASE_EXPO_OUT }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 };
 
-/**
- * StaggerContainer Component
- * 
- * Staggers the animation of child elements for a cascading effect.
- * Perfect for product grids or lists.
- * 
- * Usage:
- * <StaggerContainer>
- *   {products.map((product, index) => (
- *     <StaggerItem key={product.id} index={index}>
- *       <ProductCard {...product} />
- *     </StaggerItem>
- *   ))}
- * </StaggerContainer>
- */
 export const StaggerContainer = ({ children, className = '' }) => {
+  const { reduced } = useMotionSafe();
+  if (reduced) return <div className={className}>{children}</div>;
+
   return (
-    <motion.div
+    <m.div
       className={className}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, margin: '-50px' }}
+      viewport={{ once: true, amount: 0.08 }}
       variants={{
         visible: {
-          transition: {
-            staggerChildren: 0.1,
-          },
+          transition: { staggerChildren: 0.05 },
         },
       }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 };
 
 export const StaggerItem = ({ children, className = '' }) => {
+  const { reduced } = useMotionSafe();
+  if (reduced) return <div className={className}>{children}</div>;
+
   return (
-    <motion.div
+    <m.div
       className={className}
       variants={{
-        hidden: { opacity: 0, y: 30 },
-        visible: { 
-          opacity: 1, 
+        hidden: { opacity: 0, y: 14 },
+        visible: {
+          opacity: 1,
           y: 0,
-          transition: {
-            duration: 0.5,
-            ease: [0.6, 0.05, 0.01, 0.9],
-          },
+          transition: { duration: DURATION.normal, ease: EASE_EXPO_OUT },
         },
       }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 };
 
-/**
- * FadeInWhenVisible Component
- * 
- * Simple fade in animation when element becomes visible.
- * 
- * Usage:
- * <FadeInWhenVisible>
- *   <h1>Title</h1>
- * </FadeInWhenVisible>
- */
 export const FadeInWhenVisible = ({ children, className = '', delay = 0 }) => {
+  const { reduced } = useMotionSafe();
+  if (reduced) return <div className={className}>{children}</div>;
+
   return (
-    <motion.div
+    <m.div
       className={className}
       initial={{ opacity: 0 }}
       whileInView={{ opacity: 1 }}
       viewport={{ once: true }}
-      transition={{ duration: 0.6, delay }}
+      transition={{ duration: DURATION.normal, delay, ease: EASE_EXPO_OUT }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 };
 

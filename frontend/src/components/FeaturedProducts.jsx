@@ -1,268 +1,280 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { m } from 'framer-motion';
-import { FiShoppingCart, FiStar, FiZap } from 'react-icons/fi';
-import { featuredPostersAPI } from '../api';
+import { useState, useEffect, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { LuArrowRight, LuShoppingBag } from 'react-icons/lu';
+import { featuredPostersAPI, productsAPI } from '../api';
+import { useCartStore } from '../store';
+import { PosterCard3D, RevealText, useFlyToCart } from '../motion';
+import { PosterSkeletonCard } from './ui/Skeleton';
+import Modal from './ui/Modal';
+import Button from './ui/Button';
+import ProtectedImage from './ProtectedImage';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import toast from 'react-hot-toast';
 
-/**
- * FeaturedProducts - Trending Now section, controlled from admin dashboard
- */
+export default function FeaturedProducts() {
+  const navigate = useNavigate();
+  const addItem = useCartStore((s) => s.addItem);
+  const flyToCart = useFlyToCart();
 
-export default function FeaturedProducts({ darkMode = false }) {
-  const [posters, setPosters] = useState([]);
+  const [featured, setFeatured] = useState([]);
+  const [fallbackProducts, setFallbackProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [quickViewProduct, setQuickViewProduct] = useState(null);
 
   useEffect(() => {
-    const fetchTrending = async () => {
+    let mounted = true;
+    const load = async () => {
       try {
-        const data = await featuredPostersAPI.getAll();
-        setPosters(data || []);
-      } catch (error) {
-        console.error('Failed to fetch trending products:', error);
+        const [featuredRes, catalogRes] = await Promise.allSettled([
+          featuredPostersAPI.getAll(),
+          productsAPI.getAll({ limit: 8, sort: '-sold' }),
+        ]);
+
+        if (!mounted) return;
+
+        if (featuredRes.status === 'fulfilled') {
+          const rows = Array.isArray(featuredRes.value)
+            ? featuredRes.value
+            : featuredRes.value?.data || [];
+          setFeatured(rows);
+        }
+
+        if (catalogRes.status === 'fulfilled') {
+          const rows = catalogRes.value?.products || catalogRes.value?.data || [];
+          setFallbackProducts(rows);
+        }
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     };
-    fetchTrending();
+    load();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  const cleanName = (name) => {
-    if (!name) return '';
-    return name
-      .replace(/\s*\|\|\s*#\d+/g, '')
-      .replace(/\s*#\d+$/g, '')
-      .trim();
-  };
+  // Normalize FeaturedPoster docs (populated productId + top-level fallback fields)
+  // and merge with trending catalog products.
+  const displayProducts = useMemo(() => {
+    const normalizedFeatured = featured
+      .map((item) => {
+        const linked = item?.productId && typeof item.productId === 'object' ? item.productId : null;
+        const rawImage = item?.image || '';
+        const images = linked?.images?.length
+          ? linked.images
+          : rawImage
+          ? [{ url: rawImage }]
+          : [];
 
-  const getDiscountPct = (base, original) => {
-    return 25;
+        const id = linked?._id || (typeof item?.productId === 'string' ? item.productId : null) || item?._id;
+        if (!id) return null;
+
+        return {
+          ...linked,
+          _id: id,
+          name: linked?.name || item?.title || 'Featured Print',
+          category: (item?.category || linked?.category || 'featured').toLowerCase().replace(/\s+/g, '-'),
+          basePrice: Number(item?.basePrice || linked?.basePrice || 0),
+          originalPrice: Number(item?.originalPrice || linked?.originalPrice || 0),
+          images,
+        };
+      })
+      .filter(Boolean);
+
+    const seen = new Set(normalizedFeatured.map((p) => String(p._id)));
+    const extras = fallbackProducts.filter((p) => p && p._id && !seen.has(String(p._id)));
+    return [...normalizedFeatured, ...extras].slice(0, 8);
+  }, [featured, fallbackProducts]);
+
+  const categories = useMemo(() => {
+    const cats = Array.from(
+      new Set(displayProducts.map((p) => p.category).filter(Boolean))
+    ).slice(0, 6);
+    return ['all', ...cats];
+  }, [displayProducts]);
+
+  const filteredProducts = useMemo(() => {
+    if (activeCategory === 'all') return displayProducts;
+    return displayProducts.filter((p) => p.category === activeCategory);
+  }, [displayProducts, activeCategory]);
+
+  const handleQuickAdd = (product, sourceEl) => {
+    const firstSize = product.sizes?.[0]?.name || 'A4';
+    const firstTier = product.sizes?.[0]?.tier || 'Standard';
+    addItem({
+      product,
+      size: firstSize,
+      tier: firstTier,
+      frame: 'No Frame',
+      quantity: 1,
+    });
+    const thumb = optimizeCloudinaryUrl(
+      product.images?.[0]?.urls?.thumbnail || product.images?.[0]?.url || '',
+      'thumbnail'
+    );
+    flyToCart(sourceEl, thumb);
+    toast.success(`Added ${product.name} (${firstSize})`);
   };
 
   if (loading) {
     return (
-      <section className={`relative py-16 sm:py-24 overflow-hidden ${darkMode ? 'bg-[#060610]' : 'bg-[#f7f3ff]'}`}>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="h-8 w-40 rounded-full bg-purple-500/20 animate-pulse mb-8" />
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className={`rounded-2xl aspect-[3/4] animate-pulse ${darkMode ? 'bg-white/5' : 'bg-purple-100/50'}`} />
+      <section className="bg-canvas border-b border-grid py-12 sm:py-16">
+        <div className="max-w-rail mx-auto px-4 sm:px-6">
+          <div className="h-8 w-48 bg-muted-bg mb-8 animate-pulse" />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((i) => (
+              <PosterSkeletonCard key={i} />
             ))}
           </div>
         </div>
       </section>
     );
   }
-  if (posters.length === 0) return null;
+
+  if (displayProducts.length === 0) return null;
 
   return (
-    <section className={`relative py-16 sm:py-24 overflow-hidden ${darkMode ? 'bg-[#060610]' : 'bg-[#f7f3ff]'
-      }`}>
-      {/* Ambient background blobs */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className={`absolute -top-48 -left-48 w-[500px] h-[500px] rounded-full blur-[140px] ${darkMode ? 'bg-violet-800/40' : 'bg-violet-300/50'
-          }`} />
-        <div className={`absolute -bottom-48 -right-48 w-[500px] h-[500px] rounded-full blur-[140px] ${darkMode ? 'bg-pink-800/30' : 'bg-pink-300/40'
-          }`} />
-        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full blur-[120px] ${darkMode ? 'bg-cyan-700/20' : 'bg-indigo-200/40'
-          }`} />
-      </div>
-
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-        {/* Section Header */}
-        <m.div
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 'some' }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 sm:mb-12 gap-5"
-        >
+    <section className="bg-canvas border-b border-grid">
+      <div className="max-w-rail mx-auto border-x border-subtle">
+        {/* Header & Sliding Category Rail */}
+        <div className="p-6 sm:p-10 border-b border-subtle flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
-            {/* Hot drops pill */}
-            <div
-              className={`inline-flex items-center gap-1.5 mb-4 px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-widest uppercase bg-gradient-to-r from-pink-500/20 to-violet-500/20 border border-pink-500/40 ${
-                darkMode ? 'text-pink-300' : 'text-pink-700'
-              }`}
-            >
-              <FiZap className="w-3 h-3 fill-current" />
-              Hot Drops
-            </div>
-
-            <h2 className={`text-4xl sm:text-5xl lg:text-6xl font-black leading-none tracking-tight ${darkMode ? 'text-white' : 'text-gray-950'
-              }`}>
-              Trending{' '}
-              <span className="bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 bg-clip-text text-transparent">
-                Now
-              </span>{' '}
-              <span className="inline-block" aria-hidden="true">🔥</span>
-            </h2>
-
-            <p className={`mt-3 text-sm font-medium tracking-wide ${darkMode ? 'text-white/80' : 'text-gray-700'
-              }`}>
-              What everyone's copping right now
+            <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-2">
+              CURATED · TRENDING DROPS
             </p>
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-ink">
+              <RevealText>Most Collected Right Now</RevealText>
+            </h2>
           </div>
 
-          <Link
-            to="/products"
-            className={`group hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold border-2 transition-all duration-300 ${darkMode
-                ? 'border-white/20 text-white hover:bg-white hover:text-black hover:border-white'
-                : 'border-gray-900 text-gray-900 hover:bg-gray-900 hover:text-white'
-              }`}
-          >
-            View All
-            <svg
-              className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200"
-              fill="none" stroke="currentColor" viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-            </svg>
-          </Link>
-        </m.div>
-
-        {/* Products Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-          {posters.slice(0, 8).map((poster, index) => {
-            const product = poster.productId;
-            const productId = product?._id;
-            const name = cleanName(product?.name || poster.title);
-            const rawImage =
-              product?.images?.[0]?.urls?.thumbnail ||
-              product?.images?.[0]?.url ||
-              poster.image;
-            const image = optimizeCloudinaryUrl(rawImage, 500);
-            const basePrice = product?.basePrice ?? poster.basePrice;
-            const originalPrice =
-              product?.originalPrice ??
-              poster.originalPrice ??
-              (basePrice ? Math.round(basePrice / 0.8) : null);
-            const rating = product?.rating?.average || 0;
-            const discountPct = getDiscountPct(basePrice, originalPrice);
-            const rank = String(index + 1).padStart(2, '0');
-
-            return (
-              <m.div
-                key={poster._id}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 'some' }}
-                transition={{
-                  delay: Math.min(index * 0.05, 0.25),
-                  duration: 0.45,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="relative group/card"
-              >
-                {/* Glow ring on hover */}
-                <div
-                  className="absolute inset-0 rounded-2xl transition-opacity duration-500 blur-xl bg-gradient-to-br from-violet-500/30 to-pink-500/30 opacity-0 group-hover/card:opacity-100 pointer-events-none"
-                />
-
-                <Link to={productId ? `/products/${productId}` : '/products'} className="group block relative">
-                  <div
-                    className={`rounded-2xl overflow-hidden transition-all duration-300 group-hover/card:-translate-y-1.5 group-hover/card:scale-[1.02] group-hover/card:shadow-2xl group-hover/card:shadow-purple-500/20 shadow-sm ${darkMode
-                        ? 'bg-white/[0.05] border border-white/10 backdrop-blur-sm'
-                        : 'bg-white border border-gray-100/80'
-                      }`}
-                  >
-                    {/* Image */}
-                    <div className="relative aspect-[3/4] overflow-hidden bg-gray-900/20">
-                      <img
-                        src={image}
-                        alt={name}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-105"
-                      />
-
-                      {/* Dark gradient on hover */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-400" />
-
-                      {/* Rank number */}
-                      <div className={`absolute top-2.5 left-3 text-3xl font-black leading-none select-none ${darkMode ? 'text-white/25' : 'text-black/15'
-                        }`} aria-hidden="true">
-                        {rank}
-                      </div>
-
-                      {/* Discount badge */}
-                      {basePrice && discountPct > 0 && (
-                        <div
-                          className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-pink-600 to-orange-600 text-white shadow-lg shadow-pink-500/40"
-                        >
-                          -{discountPct}%
-                        </div>
-                      )}
-
-                      {/* Quick View CTA */}
-                      <div className="absolute bottom-3 inset-x-0 flex justify-center translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
-                        <span className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-gray-900 text-xs font-bold shadow-xl">
-                          <FiShoppingCart className="w-3.5 h-3.5" />
-                          Quick View
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Info bar */}
-                    <div className={`p-3 sm:p-3.5 ${darkMode ? 'border-t border-white/8' : 'border-t border-gray-100'
-                      }`}>
-                      <h3 className={`font-bold text-[13px] leading-snug line-clamp-1 mb-2.5 ${darkMode ? 'text-white/95' : 'text-gray-900'
-                        }`}>
-                        {name}
-                      </h3>
-
-                      <div className="flex items-center justify-between gap-2">
-                        {basePrice ? (
-                          <div className="flex flex-col leading-none gap-0.5">
-                            <span className="text-base font-black bg-gradient-to-r from-violet-500 to-fuchsia-500 bg-clip-text text-transparent">
-                              ৳{basePrice.toLocaleString()}
-                            </span>
-                            {originalPrice && (
-                              <span className={`text-[10px] line-through ${darkMode ? 'text-white/70' : 'text-gray-600'
-                                }`}>
-                                ৳{originalPrice.toLocaleString()}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className={`text-xs ${darkMode ? 'text-white/70' : 'text-gray-600'}`}>—</span>
-                        )}
-
-                        {rating > 0 && (
-                          <div className={`flex items-center gap-1 shrink-0 px-2 py-1 rounded-full text-[10px] font-bold ${darkMode
-                              ? 'bg-yellow-400/15 text-yellow-300'
-                              : 'bg-amber-50 text-amber-800 border border-amber-200/60'
-                            }`}>
-                            <FiStar className="w-2.5 h-2.5 fill-current" />
-                            {rating.toFixed(1)}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </Link>
-              </m.div>
-            );
-          })}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {categories.map((cat) => {
+              const active = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  className={`min-h-[40px] px-3.5 py-1.5 font-mono text-xs uppercase tracking-wider border rounded-control transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-ink text-canvas border-ink'
+                      : 'bg-surface text-ink-secondary border-subtle hover:border-grid hover:text-ink'
+                  }`}
+                >
+                  {cat === 'all' ? 'All Drops' : cat.replace(/-/g, ' ')}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Mobile CTA */}
-        <m.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 'some' }}
-          transition={{ delay: 0.15 }}
-          className="sm:hidden text-center mt-10"
-        >
+        {/* 4-Col Gallery Grid */}
+        <div className="p-4 sm:p-8 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+          {filteredProducts.map((product, idx) => (
+            <PosterCard3D
+              key={product._id}
+              product={product}
+              index={idx}
+              onQuickView={setQuickViewProduct}
+              onQuickAdd={handleQuickAdd}
+            />
+          ))}
+        </div>
+
+        {/* Bottom CTA Strip */}
+        <div className="px-6 py-5 border-t border-subtle bg-surface flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="font-mono text-xs uppercase tracking-wider text-ink-secondary">
+            Showing {filteredProducts.length} highlighted prints from our 180+ catalog
+          </p>
           <Link
             to="/products"
-            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full font-bold text-sm text-white bg-gradient-to-r from-violet-600 to-pink-600 shadow-lg shadow-violet-500/30 hover:shadow-violet-500/50 transition-shadow"
+            className="min-h-[44px] px-5 py-2.5 bg-ink text-canvas hover:bg-vermilion font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-2 transition-colors"
           >
-            See All Drops →
+            <span>Enter Full Catalog</span>
+            <LuArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
-        </m.div>
+        </div>
       </div>
+
+      {/* Quick View Inspection Modal */}
+      <Modal
+        open={Boolean(quickViewProduct)}
+        onClose={() => setQuickViewProduct(null)}
+        title={quickViewProduct?.name}
+        subtitle={`ARCHIVE · ${(quickViewProduct?.category || '').toUpperCase().replace(/-/g, ' ')}`}
+        maxWidth="max-w-2xl"
+      >
+        {quickViewProduct && (
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-6">
+            <div className="sm:col-span-5 border border-grid p-2 bg-surface">
+              <div className="aspect-[3/4] overflow-hidden bg-muted-bg">
+                <ProtectedImage
+                  src={optimizeCloudinaryUrl(
+                    quickViewProduct.images?.[0]?.urls?.large ||
+                      quickViewProduct.images?.[0]?.urls?.medium ||
+                      quickViewProduct.images?.[0]?.url ||
+                      '',
+                    'large'
+                  )}
+                  alt={quickViewProduct.name}
+                  className="w-full h-full object-cover"
+                  showWatermark={false}
+                />
+              </div>
+            </div>
+
+            <div className="sm:col-span-7 flex flex-col justify-between gap-4">
+              <div className="space-y-3">
+                <div className="flex items-baseline gap-3 font-mono tabular-nums">
+                  <span className="text-2xl font-bold text-ink">
+                    ৳{Number(quickViewProduct.basePrice || 0).toLocaleString('en-BD')}
+                  </span>
+                  {quickViewProduct.originalPrice > quickViewProduct.basePrice && (
+                    <span className="text-sm text-ink-muted line-through">
+                      ৳{Number(quickViewProduct.originalPrice).toLocaleString('en-BD')}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-sm text-ink-secondary leading-relaxed line-clamp-4">
+                  {quickViewProduct.description ||
+                    'Printed on 300 GSM archival matte stock with fade-resistant pigment inks. Available in A5–A3 with optional Black, White, or Woody frames.'}
+                </p>
+
+                <div className="border-t border-subtle pt-3 space-y-1 font-mono text-xs text-ink-muted">
+                  <p>PAPER: 300 GSM Archival Pigment Matte</p>
+                  <p>SIZES: A5, A4, A3</p>
+                  <p>DELIVERY: 64 Districts · Dhaka ৳60 / Outside ৳120</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    const id = quickViewProduct._id;
+                    setQuickViewProduct(null);
+                    navigate(`/products/${id}`);
+                  }}
+                >
+                  Full Specs
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={(e) => {
+                    handleQuickAdd(quickViewProduct, e.currentTarget);
+                    setQuickViewProduct(null);
+                  }}
+                >
+                  <LuShoppingBag className="w-4 h-4" aria-hidden="true" />
+                  <span>Add to Bag</span>
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }

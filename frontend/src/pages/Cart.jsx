@@ -1,123 +1,25 @@
+import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useState, useEffect, useMemo } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { FiTrash2, FiShoppingBag, FiTag } from 'react-icons/fi';
+import { LuTrash2, LuShoppingBag, LuArrowRight, LuMinus, LuPlus } from 'react-icons/lu';
 import { useCartStore, useAuthStore } from '../store';
 import { cartAPI } from '../api';
 import { useAnalytics } from '../context/AnalyticsContext';
-import { ScrollReveal, StaggerContainer, StaggerItem } from '../components/PageTransition';
-import toast from 'react-hot-toast';
+import SEOHead from '../components/SEOHead';
+import Button from '../components/ui/Button';
+import ProtectedImage from '../components/ProtectedImage';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import toast from 'react-hot-toast';
 
 export default function Cart() {
   const navigate = useNavigate();
-  const { items, removeItem, updateQuantity, getTotal } = useCartStore();
+  const { items, removeItem, updateQuantity } = useCartStore();
   const { isAuthenticated } = useAuthStore();
   const { trackEvent } = useAnalytics();
-  const [darkMode, setDarkMode] = useState(false); // Default to light theme
 
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    setDarkMode(savedTheme ? savedTheme === 'dark' : false); // Default to light
-
-    const handleThemeChange = () => {
-      const currentTheme = localStorage.getItem('theme');
-      setDarkMode(currentTheme === 'dark');
-    };
-
-    window.addEventListener('storage', handleThemeChange);
-    window.addEventListener('themeChange', handleThemeChange);
-
-    return () => {
-      window.removeEventListener('storage', handleThemeChange);
-      window.removeEventListener('themeChange', handleThemeChange);
-    };
-  }, []);
-
-  const handleRemove = async (itemId) => {
-    try {
-      const removedItem = items.find(i => i._id === itemId);
-      if (isAuthenticated) {
-        await cartAPI.remove(itemId);
-      }
-      removeItem(itemId);
-      toast.success('Removed from cart');
-      if (removedItem) {
-        trackEvent('remove_from_cart', {
-          productId: removedItem.product?._id,
-          productName: removedItem.product?.name,
-          productCategory: removedItem.product?.category,
-          quantity: removedItem.quantity,
-        });
-      }
-    } catch (error) {
-      toast.error('Failed to remove item');
-    }
-  };
-
-  const handleQuantityChange = async (item, newQuantity) => {
-    if (newQuantity < 1) return;
-    
-    // Update local state immediately for better UX
-    updateQuantity(item._id, newQuantity);
-    
-    // Try to sync with backend if authenticated
-    if (isAuthenticated) {
-      try {
-        await cartAPI.update(item._id, { quantity: newQuantity });
-      } catch (error) {
-        console.error('Failed to sync quantity with server:', error);
-        // Silent fail - local state is already updated
-      }
-    }
-  };
-
-  if (items.length === 0) {
-    return (
-      <>
-      <Helmet>
-        <title>Shopping Cart | VYBE - Premium Posters Bangladesh</title>
-        <meta name="description" content="Your VYBE shopping cart. Review your premium poster selections and proceed to checkout." />
-        <meta name="robots" content="noindex, follow" />
-      </Helmet>
-      <div className={`pt-24 pb-12 min-h-screen flex items-center justify-center ${
-        darkMode
-          ? 'bg-gradient-to-b from-moon-night via-moon-midnight to-moon-night'
-          : 'bg-gradient-to-b from-blue-50 via-purple-50 to-pink-50'
-      }`}>
-        <div className="text-center">
-          <FiShoppingBag className={`w-24 h-24 mx-auto mb-4 ${
-            darkMode ? 'text-moon-gold/40' : 'text-purple-300'
-          }`} />
-          <h2 className={`text-3xl font-bold mb-4 ${
-            darkMode ? 'text-moon-silver' : 'text-gray-900'
-          }`}>Your cart is empty</h2>
-          <p className={`mb-8 ${
-            darkMode ? 'text-moon-silver/60' : 'text-gray-600'
-          }`}>Start shopping to add items to your cart</p>
-          <Link 
-            to="/products" 
-            className={`inline-block px-8 py-3 rounded-xl font-bold transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 ${
-              darkMode
-                ? 'bg-gradient-to-r from-moon-mystical to-moon-gold text-white hover:shadow-moon-gold/50'
-                : 'bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-purple-500/50'
-            }`}
-          >
-            Browse Products
-          </Link>
-        </div>
-      </div>
-      </>
-    );
-  }
-
-  // Allow wobbler items (no sizes[]) and all items with a basePrice fallback.
-  // Previously this silently dropped wobbler items from the cart view.
   const validItems = items.filter(
-    (item) => item?.product && (
-      (item.product.sizes && Array.isArray(item.product.sizes)) ||
-      item.product.basePrice != null
-    )
+    (item) =>
+      item?.product &&
+      ((item.product.sizes && Array.isArray(item.product.sizes)) || item.product.basePrice != null)
   );
 
   const getVariantForCartItem = (item) => {
@@ -131,308 +33,240 @@ export default function Cart() {
   };
 
   const getItemPrice = (item) => {
-    // Wobbler / single-SKU: no sizes variant, use basePrice directly
     const hasSizes = item.product?.sizes?.length > 0;
     if (!hasSizes) return item.product?.basePrice || 0;
     const variant = getVariantForCartItem(item);
     return variant?.price || item.product?.basePrice || 0;
   };
 
-  const getItemOriginalPrice = (item) => {
-    const hasSizes = item.product?.sizes?.length > 0;
-    const price = getItemPrice(item);
-    if (!hasSizes) return item.product?.originalPrice || Math.round(price / 0.75);
-    const variant = getVariantForCartItem(item);
-    return variant?.originalPrice || item.product?.originalPrice || Math.round(price / 0.75);
-  };
-
-  const { subtotal, totalItems, bundleDiscountPercent, bundleDiscountAmount, originalPrice, baseSavings, totalSavings, total } = useMemo(() => {
+  const { subtotal, totalItems, bundleDiscountPercent, bundleDiscountAmount, total } = useMemo(() => {
     const sub = validItems.reduce((sum, item) => sum + getItemPrice(item) * (item.quantity || 1), 0);
     const count = validItems.reduce((sum, item) => sum + (item.quantity || 1), 0);
-    
+
     let discountPercent = 0;
     if (count >= 10) discountPercent = 15;
     else if (count >= 5) discountPercent = 10;
     else if (count >= 2) discountPercent = 5;
 
     const discountAmount = (sub * discountPercent) / 100;
-    
-    const origPrice = validItems.reduce(
-      (sum, item) => sum + getItemOriginalPrice(item) * (item.quantity || 1),
-      0
-    );
-    
-    const bSavings = origPrice - sub;
-    const tSavings = bSavings + discountAmount;
-    const finalTotal = sub - discountAmount;
-
     return {
       subtotal: sub,
       totalItems: count,
       bundleDiscountPercent: discountPercent,
       bundleDiscountAmount: discountAmount,
-      originalPrice: origPrice,
-      baseSavings: bSavings,
-      totalSavings: tSavings,
-      total: finalTotal,
+      total: sub - discountAmount,
     };
   }, [validItems]);
 
+  const handleRemove = async (itemId) => {
+    const removedItem = items.find((i) => i._id === itemId);
+    if (isAuthenticated) {
+      cartAPI.remove(itemId).catch(() => {});
+    }
+    removeItem(itemId);
+    toast.success('Removed from bag');
+    if (removedItem) {
+      trackEvent('remove_from_cart', {
+        productId: removedItem.product?._id,
+        productName: removedItem.product?.name,
+        productCategory: removedItem.product?.category,
+        quantity: removedItem.quantity,
+      });
+    }
+  };
+
+  const handleQuantityChange = async (item, newQty) => {
+    if (newQty < 1) return;
+    updateQuantity(item._id, newQty);
+    if (isAuthenticated) {
+      cartAPI.update(item._id, { quantity: newQty }).catch(() => {});
+    }
+  };
+
+  const handleProceedToCheckout = () => {
+    const productLabel =
+      validItems.length === 1
+        ? `${validItems[0].product?.name} – ${validItems[0].size}${
+            validItems[0].tier && validItems[0].tier !== 'Standard' ? ` (${validItems[0].tier})` : ''
+          }`
+        : `${validItems.length} items`;
+
+    const qs = new URLSearchParams({
+      name: productLabel,
+      price: String(Math.round(total)),
+      qty: '1',
+      fromCart: '1',
+      ...(validItems.length === 1 && validItems[0].product?._id
+        ? { productId: validItems[0].product._id }
+        : {}),
+    });
+    navigate(`/quick-checkout?${qs.toString()}`);
+  };
+
   return (
     <>
-    <Helmet>
-      <title>{`Shopping Cart (${items.length} items) | VYBE Bangladesh`}</title>
-      <meta name="description" content="Your VYBE shopping cart. Review your premium poster selections and proceed to checkout." />
-      <meta name="robots" content="noindex, follow" />
-    </Helmet>
-    <div className={`pt-24 pb-12 min-h-screen ${
-      darkMode
-        ? 'bg-gradient-to-b from-moon-night via-moon-midnight to-moon-night'
-        : 'bg-gradient-to-b from-blue-50 via-purple-50 to-pink-50'
-    }`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full min-w-0">
-        <h1 className={`text-3xl sm:text-4xl font-bold mb-6 sm:mb-8 ${
-          darkMode
-            ? 'moon-gradient-text animate-glow'
-            : 'bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent'
-        }`}>Shopping Cart</h1>
+      <SEOHead
+        title={`Shopping Bag (${items.length}) | VYBE Bangladesh`}
+        description="Review your selected posters & frames at VYBE Bangladesh."
+        canonicalPath="/cart"
+        noIndex
+      />
 
-        <div className="grid lg:grid-cols-3 gap-6 lg:gap-8 w-full min-w-0">
-          {/* Cart Items */}
-          <div className="lg:col-span-2 space-y-4 min-w-0">
-            {validItems.map((item) => {
-              const sizePrice = getItemPrice(item);
-              const strikePrice = getItemOriginalPrice(item);
-              return (
-                <div 
-                  key={item._id} 
-                  className={`p-3.5 sm:p-4 rounded-2xl border transition-all duration-300 hover:shadow-lg ${
-                    darkMode
-                      ? 'bg-moon-midnight/50 border-moon-gold/20 hover:border-moon-gold/40'
-                      : 'bg-white border-purple-200 hover:border-purple-300'
-                  }`}
-                >
-                  <div className="flex gap-3 sm:gap-4">
-                    <img
-                      src={optimizeCloudinaryUrl(item.product?.images?.[0]?.urls?.thumbnail || item.product?.images?.[0]?.url, 200)}
-                      alt={item.product?.name || 'Product'}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-xl shrink-0"
-                    />
-                    <div className="flex-1 min-w-0 flex flex-col justify-between">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <h3 className={`font-semibold text-base sm:text-lg truncate ${
-                            darkMode ? 'text-moon-silver' : 'text-gray-900'
-                          }`} title={item.product?.name}>
-                            {item.product?.name}
-                          </h3>
-                          {/* Smart label: wobbler shows product type, poster shows size/tier/frame */}
-                          <p className={`text-xs sm:text-sm mt-0.5 line-clamp-2 ${
-                            darkMode ? 'text-moon-silver/60' : 'text-gray-600'
-                          }`}>
-                            {item.product?.productType === 'wobbler'
-                              ? 'Solar Wobbler · Solar Powered'
-                              : `Option: ${item.tier || 'Standard'} • Size: ${item.size}${item.frame && item.frame !== 'No Frame' ? ` • Frame: ${item.frame}` : ''}`
-                            }
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => handleRemove(item._id)}
-                          className={`shrink-0 p-1.5 sm:p-2 rounded-lg transition-colors -mr-1 -mt-1 ${
-                            darkMode
-                              ? 'text-red-400 hover:text-red-300 hover:bg-red-500/10'
-                              : 'text-red-500 hover:text-red-700 hover:bg-red-50'
-                          }`}
-                          aria-label="Remove item"
-                        >
-                          <FiTrash2 className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </button>
+      <div className="min-h-screen bg-canvas text-ink border-b border-grid">
+        <div className="max-w-rail mx-auto border-x border-subtle">
+          <div className="p-6 sm:p-10 border-b border-grid bg-surface">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-1">
+              BAG MANIFEST · {totalItems} ITEMS
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+              Your Collection Bag
+            </h1>
+          </div>
+
+          {validItems.length === 0 ? (
+            <div className="p-12 sm:p-20 text-center">
+              <LuShoppingBag className="w-12 h-12 text-ink-muted mx-auto mb-4" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-bold mb-2">Your bag is empty</h2>
+              <p className="text-sm text-ink-secondary mb-6">
+                Explore 300 GSM archival posters or upload your own print in Custom Studio.
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button variant="primary" onClick={() => navigate('/products')}>
+                  Browse Catalog
+                </Button>
+                <Button variant="secondary" onClick={() => navigate('/customize')}>
+                  Custom Studio
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12">
+              <div className="lg:col-span-8 divide-y divide-subtle border-b lg:border-b-0 lg:border-r border-subtle">
+                {validItems.map((item) => {
+                  const unitPrice = getItemPrice(item);
+                  const rawImg =
+                    item.customization?.uploadedImageUrl ||
+                    item.product?.images?.[0]?.urls?.thumbnail ||
+                    item.product?.images?.[0]?.url ||
+                    '';
+                  const thumb = optimizeCloudinaryUrl(rawImg, 'thumbnail');
+
+                  return (
+                    <div key={item._id} className="p-4 sm:p-6 flex gap-4 sm:gap-6 items-start">
+                      <div className="w-20 sm:w-24 aspect-[3/4] border border-subtle bg-surface shrink-0 overflow-hidden">
+                        <ProtectedImage
+                          src={thumb}
+                          alt={item.product?.name || 'Poster'}
+                          className="w-full h-full object-cover"
+                          showWatermark={false}
+                        />
                       </div>
 
-                      {item.customization && (
-                        <div className={`text-xs my-1.5 space-y-0.5 ${
-                          darkMode ? 'text-moon-gold/80' : 'text-purple-600'
-                        }`}>
-                          <p>✨ Customized Product</p>
-                          {item.customization.uploadedImageUrl && (
-                            <p>📸 Custom Image Uploaded</p>
-                          )}
-                          {item.customization.textOverlay && (
-                            <p className="truncate">✍️ Text: {item.customization.textOverlay}</p>
-                          )}
-                          {item.customization.frameColor && (
-                            <p>🖼️ Frame: {item.customization.frameColor}</p>
-                          )}
-                        </div>
-                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <Link
+                              to={`/products/${item.product?._id}`}
+                              className="font-display text-base sm:text-lg font-bold text-ink hover:text-vermilion"
+                            >
+                              {item.product?.name}
+                            </Link>
+                            <p className="font-mono text-xs uppercase tracking-wider text-ink-muted mt-1">
+                              {item.product?.productType === 'wobbler'
+                                ? 'Solar Wobbler · Kinetic Series'
+                                : `${item.size || 'Standard'} · ${item.tier || 'Standard'} · ${
+                                    item.frame || 'No Frame'
+                                  }`}
+                            </p>
+                          </div>
 
-                      <div className="mt-3 pt-2.5 border-t border-dashed flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 border-gray-200/50 dark:border-white/10">
-                        <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap min-w-0">
-                          <p className={`text-base sm:text-lg font-bold ${
-                            darkMode ? 'text-moon-gold' : 'text-purple-600'
-                          }`}>৳{sizePrice}</p>
-                          <span className={`text-xs line-through ${
-                            darkMode ? 'text-moon-silver/40' : 'text-gray-400'
-                          }`}>
-                            ৳{strikePrice}
-                          </span>
-                          <span className={`text-[10px] sm:text-xs font-bold px-1.5 py-0.5 rounded ${
-                            darkMode ? 'bg-green-500/20 text-green-400' : 'bg-green-100 text-green-700'
-                          }`}>
-                            25% OFF
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemove(item._id)}
+                            aria-label={`Remove ${item.product?.name}`}
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-ink-muted hover:text-status-danger cursor-pointer"
+                          >
+                            <LuTrash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
                         </div>
 
-                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
-                          <button
-                            onClick={() => handleQuantityChange(item, item.quantity - 1)}
-                            disabled={item.quantity <= 1}
-                            aria-label={`Decrease quantity for ${item.product?.name || 'item'}`}
-                            className={`w-11 h-11 sm:w-9 sm:h-9 rounded-lg border font-bold text-sm sm:text-base transition-all flex items-center justify-center ${
-                              item.quantity <= 1
-                                ? darkMode
-                                  ? 'border-moon-silver/20 text-moon-silver/30 cursor-not-allowed'
-                                  : 'border-gray-200 text-gray-300 cursor-not-allowed'
-                                : darkMode
-                                  ? 'border-moon-gold/30 hover:bg-moon-gold hover:text-moon-night text-moon-gold active:scale-95'
-                                  : 'border-purple-300 hover:bg-purple-600 hover:text-white text-purple-600 active:scale-95'
-                            }`}
-                          >
-                            −
-                          </button>
-                          <input
-                            type="number"
-                            min="1"
-                            value={item.quantity}
-                            aria-label={`Quantity for ${item.product?.name || 'item'}`}
-                            onChange={(e) => {
-                              const val = parseInt(e.target.value) || 1;
-                              handleQuantityChange(item, Math.max(1, val));
-                            }}
-                            className={`w-10 sm:w-12 h-11 sm:h-9 text-center text-xs sm:text-sm font-semibold border rounded-lg focus:outline-none transition-all ${
-                              darkMode
-                                ? 'bg-moon-night/50 border-moon-gold/30 text-moon-silver focus:border-moon-gold'
-                                : 'bg-white border-purple-200 text-gray-900 focus:border-purple-600'
-                            }`}
-                          />
-                          <button
-                            onClick={() => handleQuantityChange(item, item.quantity + 1)}
-                            aria-label={`Increase quantity for ${item.product?.name || 'item'}`}
-                            className={`w-11 h-11 sm:w-9 sm:h-9 rounded-lg border font-bold text-sm sm:text-base transition-all flex items-center justify-center ${
-                              darkMode
-                                ? 'border-moon-gold/30 hover:bg-moon-gold hover:text-moon-night text-moon-gold'
-                                : 'border-purple-300 hover:bg-purple-600 hover:text-white text-purple-600'
-                            } active:scale-95`}
-                          >
-                            +
-                          </button>
+                        <div className="flex items-center justify-between gap-4 mt-4">
+                          <div className="inline-flex items-center border border-grid bg-canvas">
+                            <button
+                              type="button"
+                              onClick={() => handleQuantityChange(item, item.quantity - 1)}
+                              aria-label="Decrease quantity"
+                              className="w-10 h-10 inline-flex items-center justify-center hover:bg-surface cursor-pointer"
+                            >
+                              <LuMinus className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <span className="w-10 text-center font-mono text-sm font-semibold tabular-nums">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleQuantityChange(item, item.quantity + 1)}
+                              aria-label="Increase quantity"
+                              className="w-10 h-10 inline-flex items-center justify-center hover:bg-surface cursor-pointer"
+                            >
+                              <LuPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          <span className="font-mono text-base sm:text-lg font-bold tabular-nums text-ink">
+                            ৳{(unitPrice * item.quantity).toLocaleString('en-BD')}
+                          </span>
                         </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
 
-          {/* Summary */}
-          <div className="lg:col-span-1 min-w-0">
-            <div className={`p-5 sm:p-6 sticky top-24 rounded-2xl border shadow-lg ${
-              darkMode
-                ? 'bg-moon-midnight/50 border-moon-gold/20'
-                : 'bg-white border-purple-200'
-            }`}>
-              <h2 className={`text-xl font-bold mb-4 ${
-                darkMode ? 'text-moon-silver' : 'text-gray-900'
-              }`}>Order Summary</h2>
-              
-              {/* Discount Banner */}
-              <div className={`mb-4 p-3 rounded-lg flex items-center justify-between ${
-                darkMode ? 'bg-green-500/20 border border-green-500/30' : 'bg-green-50 border border-green-200'
-              }`}>
-                <div>
-                  <p className={`text-sm font-bold ${darkMode ? 'text-green-400' : 'text-green-700'}`}>
-                    <span className="inline-flex items-center gap-1">
-                      <FiTag className="w-3.5 h-3.5" /> You're saving ৳{totalSavings.toFixed(2)}
-                    </span>
-                  </p>
-                  <p className={`text-xs mt-1 ${darkMode ? 'text-green-300/70' : 'text-green-600'}`}>
-                    Base discount {bundleDiscountPercent > 0 && `+ ${bundleDiscountPercent}% Bundle Offer!`}
-                  </p>
-                </div>
-              </div>
-              
-              <div className="space-y-3 mb-4">
-                <div className={`flex justify-between ${
-                  darkMode ? 'text-moon-silver/80' : 'text-gray-700'
-                }`}>
-                  <span>Subtotal</span>
-                  <span>৳{subtotal.toFixed(2)}</span>
-                </div>
-                
-                {bundleDiscountPercent > 0 && (
-                  <div className="flex justify-between text-green-600 dark:text-green-400 font-medium">
-                    <span>Bundle Discount ({bundleDiscountPercent}%)</span>
-                    <span>-৳{bundleDiscountAmount.toFixed(2)}</span>
+              <div className="lg:col-span-4 p-6 sm:p-8 bg-surface">
+                <div className="sticky top-24 space-y-5">
+                  <h2 className="font-display text-xl font-bold border-b border-subtle pb-3">
+                    Order Summary
+                  </h2>
+
+                  <div className="space-y-2.5 font-mono text-sm tabular-nums">
+                    <div className="flex justify-between text-ink-secondary">
+                      <span>Subtotal</span>
+                      <span>৳{subtotal.toLocaleString('en-BD')}</span>
+                    </div>
+                    {bundleDiscountPercent > 0 && (
+                      <div className="flex justify-between text-status-success">
+                        <span>Bundle Offer ({bundleDiscountPercent}%)</span>
+                        <span>-৳{Math.round(bundleDiscountAmount).toLocaleString('en-BD')}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-ink-secondary text-xs">
+                      <span>Delivery</span>
+                      <span>Dhaka ৳100 · Outside ৳140</span>
+                    </div>
+                    <div className="flex justify-between text-lg font-bold text-ink border-t border-grid pt-3">
+                      <span>Total</span>
+                      <span>৳{Math.round(total).toLocaleString('en-BD')}</span>
+                    </div>
                   </div>
-                )}
-                
-                <div className={`flex justify-between items-center gap-2 ${
-                  darkMode ? 'text-moon-silver/80' : 'text-gray-700'
-                }`}>
-                  <span className="shrink-0">Shipping</span>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-300 text-right">
-                    Dhaka ৳100 • Outside ৳140
-                  </span>
-                </div>
-                <div className={`border-t pt-3 flex justify-between text-lg font-bold ${
-                  darkMode
-                    ? 'border-moon-gold/20 text-moon-silver'
-                    : 'border-purple-100 text-gray-900'
-                }`}>
-                  <span>Total</span>
-                  <span className={darkMode ? 'text-moon-gold' : 'text-purple-600'}>৳{total.toFixed(2)}</span>
+
+                  <Button variant="primary" size="lg" onClick={handleProceedToCheckout} className="w-full">
+                    <span>Proceed to Checkout</span>
+                    <LuArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Button>
+
+                  <Link
+                    to="/products"
+                    className="block text-center font-mono text-xs uppercase tracking-wider text-ink-secondary hover:text-ink underline"
+                  >
+                    Continue Browsing
+                  </Link>
                 </div>
               </div>
-              <button
-                onClick={() => {
-                  const productLabel = validItems.length === 1
-                    ? `${validItems[0].product?.name} – ${validItems[0].size}${validItems[0].tier && validItems[0].tier !== 'Standard' ? ` (${validItems[0].tier})` : ''}`
-                    : `${validItems.length} items`;
-                  const qs = new URLSearchParams({
-                    name:  productLabel,
-                    price: String(Math.round(total)),
-                    qty:   '1',
-                    fromCart: '1',
-                    ...(validItems.length === 1 && validItems[0].product?._id
-                      ? { productId: validItems[0].product._id }
-                      : {}),
-                  });
-                  navigate(`/quick-checkout?${qs.toString()}`);
-                }}
-                className={`w-full px-6 py-3 rounded-xl font-bold transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 ${
-                  darkMode
-                    ? 'bg-gradient-to-r from-moon-mystical to-moon-gold text-white hover:shadow-moon-gold/50'
-                    : 'bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-purple-500/50'
-                }`}
-              >
-                Proceed to Checkout
-              </button>
-              <Link
-                to="/products"
-                className={`block text-center mt-4 hover:underline transition-colors ${
-                  darkMode ? 'text-moon-gold hover:text-moon-gold/80' : 'text-purple-600 hover:text-purple-700'
-                }`}
-              >
-                Continue Shopping
-              </Link>
             </div>
-          </div>
+          )}
         </div>
       </div>
-    </div>
     </>
   );
 }

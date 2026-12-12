@@ -1,89 +1,75 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
-import { motion, AnimatePresence } from 'framer-motion';
+import { LuArrowLeft, LuShield } from 'react-icons/lu';
+import { FcGoogle } from 'react-icons/fc';
 import { authAPI } from '../api';
 import { useAuthStore } from '../store';
 import { signInWithGoogle } from '../firebase';
+import SEOHead from '../components/SEOHead';
+import Input from '../components/ui/Input';
+import Button from '../components/ui/Button';
+import RegistrationCrosshair from '../components/ui/RegistrationCrosshair';
+import roomAnimeImg from '../components/images/room-anime.webp';
 import toast from 'react-hot-toast';
 
 export default function Login() {
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
-  
-  // Form states
-  const [step, setStep] = useState(1); // 1: Login form, 2: Forgot password verification
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-  });
+
+  const [step, setStep] = useState(1); // 1: login, 2: reset code
+  const [formData, setFormData] = useState({ email: '', password: '' });
   const [verificationCode, setVerificationCode] = useState('');
   const [expiresAt, setExpiresAt] = useState(null);
   const [timeLeft, setTimeLeft] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Countdown timer for code expiration
   useEffect(() => {
-    if (expiresAt) {
-      const timer = setInterval(() => {
-        const now = new Date().getTime();
-        const expiry = new Date(expiresAt).getTime();
-        const difference = expiry - now;
-
-        if (difference > 0) {
-          const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
-          const seconds = Math.floor((difference % (1000 * 60)) / 1000);
-          setTimeLeft(`${minutes}:${seconds.toString().padStart(2, '0')}`);
-        } else {
-          setTimeLeft('Expired');
-          clearInterval(timer);
-        }
-      }, 1000);
-
-      return () => clearInterval(timer);
-    }
+    if (!expiresAt) return;
+    const timer = setInterval(() => {
+      const diff = new Date(expiresAt).getTime() - Date.now();
+      if (diff > 0) {
+        const m = Math.floor((diff % 3600000) / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        setTimeLeft(`${m}:${String(s).padStart(2, '0')}`);
+      } else {
+        setTimeLeft('Expired');
+        clearInterval(timer);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
   }, [expiresAt]);
 
-  // Step 1: Handle direct login
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
-
     try {
       const { data } = await authAPI.login(formData);
-      
       login(data.data, data.token);
-      toast.success('Login successful!');
+      toast.success('Signed in');
       navigate('/');
     } catch (error) {
-      const errorData = error.response?.data;
-      
-      // Check if email is not verified
-      if (errorData?.emailNotVerified) {
-        toast.error(errorData.message + '. Please check your email for verification code.');
-        // Could redirect to a resend verification page here if needed
+      const errData = error.response?.data;
+      if (errData?.emailNotVerified) {
+        toast.error(`${errData.message}. Please verify your email.`);
       } else {
-        toast.error(errorData?.message || 'Login failed');
+        toast.error(errData?.message || 'Sign in failed');
       }
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle forgot password - send code
   const handleForgotPassword = async () => {
     if (!formData.email) {
-      toast.error('Please enter your email address');
+      toast.error('Enter your email address first');
       return;
     }
-
     setLoading(true);
-
     try {
-      const response = await authAPI.forgotPassword({ email: formData.email });
-      toast.success(response.data.message || 'Password reset code sent to your email!');
+      const res = await authAPI.forgotPassword({ email: formData.email });
+      toast.success(res.data.message || 'Reset code sent to your email');
       setStep(2);
-      setExpiresAt(response.data.expiresAt);
+      setExpiresAt(res.data.expiresAt);
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to send reset code');
     } finally {
@@ -91,31 +77,24 @@ export default function Login() {
     }
   };
 
-  // Step 2: Verify email code and log in
   const handleVerifyResetCode = async (e) => {
     e.preventDefault();
-
     if (verificationCode.length !== 6) {
-      toast.error('Please enter a 6-digit code');
+      toast.error('Enter the 6-digit code');
       return;
     }
-
     setLoading(true);
-
     try {
-      const response = await authAPI.resetPasswordWithEmail({
+      const res = await authAPI.resetPasswordWithEmail({
         email: formData.email,
-        code: verificationCode
+        code: verificationCode,
       });
-
-      login(response.data.data, response.data.token);
-      
-      if (response.data.shouldChangePassword) {
-        toast.success('Logged in! Please change your password in settings.');
-      } else {
-        toast.success('Login successful!');
-      }
-      
+      login(res.data.data, res.data.token);
+      toast.success(
+        res.data.shouldChangePassword
+          ? 'Signed in. Please update your password in Account.'
+          : 'Signed in'
+      );
       navigate('/');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Invalid or expired code');
@@ -125,42 +104,16 @@ export default function Login() {
     }
   };
 
-  // Resend password reset code
-  const handleResendCode = async () => {
-    setLoading(true);
-
-    try {
-      const response = await authAPI.forgotPassword({ email: formData.email });
-      toast.success('New code sent to your email!');
-      setExpiresAt(response.data.expiresAt);
-      setVerificationCode('');
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to send code');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Go back to login form
-  const handleBackToLogin = () => {
-    setStep(1);
-    setVerificationCode('');
-    setExpiresAt(null);
-    setTimeLeft(null);
-  };
-
-  // Google sign-in
   const handleGoogleLogin = async () => {
     setLoading(true);
     try {
       const { idToken } = await signInWithGoogle();
       const { data } = await authAPI.googleLogin({ idToken });
       login(data.data, data.token);
-      toast.success('Logged in with Google!');
+      toast.success('Signed in with Google');
       navigate('/');
     } catch (error) {
-      const msg = error.response?.data?.message || error.message || 'Google sign-in failed';
-      toast.error(msg);
+      toast.error(error.response?.data?.message || error.message || 'Google sign-in failed');
     } finally {
       setLoading(false);
     }
@@ -168,187 +121,162 @@ export default function Login() {
 
   return (
     <>
-    <Helmet>
-      <title>Login | VYBE - Premium Posters Bangladesh</title>
-      <meta name="description" content="Login to your VYBE account. Access your orders, wishlist, and personalized poster recommendations." />
-      <link rel="canonical" href="https://vybebd.store/login" />
-      <meta name="robots" content="noindex, follow" />
-    </Helmet>
-    <div className="pt-24 pb-12 min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gradient-to-br dark:from-moon-night dark:via-moon-midnight dark:to-moon-night">
-      <div className="card max-w-md w-full p-8">
-        <AnimatePresence mode="wait">
-          {step === 1 && (
-            <motion.div
-              key="login"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              transition={{ duration: 0.3 }}
-            >
-              <h1 className="text-3xl font-bold text-center mb-2 text-gray-900 dark:text-moon-silver">Welcome Back</h1>
-              <p className="text-gray-600 dark:text-moon-silver/70 text-center mb-8">Login to your account</p>
-              
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="input-field dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40 dark:focus:border-moon-gold dark:focus:ring-moon-gold/50"
-                    placeholder="your@email.com"
-                  />
-                </div>
+      <SEOHead
+        title="Sign In | VYBE Bangladesh"
+        description="Sign in to your VYBE account to view orders and saved addresses."
+        canonicalPath="/login"
+        noIndex
+      />
 
-                <div>
-                  <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">Password</label>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="input-field dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40 dark:focus:border-moon-gold dark:focus:ring-moon-gold/50"
-                    placeholder="••••••••"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end">
-                  <button
-                    type="button"
-                    onClick={handleForgotPassword}
-                    disabled={loading}
-                    className="text-sm text-purple-600 dark:text-moon-gold hover:underline disabled:opacity-50"
-                  >
-                    Forgot Password?
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full btn-primary disabled:opacity-50"
-                >
-                  {loading ? 'Logging in...' : 'Login'}
-                </button>
-              </form>
-
-              {/* Divider */}
-              <div className="flex items-center my-5">
-                <div className="flex-1 border-t border-gray-200 dark:border-moon-gold/20" />
-                <span className="mx-3 text-sm text-gray-400 dark:text-moon-silver/50">or</span>
-                <div className="flex-1 border-t border-gray-200 dark:border-moon-gold/20" />
-              </div>
-
-              {/* Google Sign-In */}
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={loading}
-                className="w-full flex items-center justify-center gap-3 px-4 py-2.5 border border-gray-200 dark:border-moon-gold/20 rounded-lg bg-white dark:bg-moon-midnight/60 hover:bg-gray-50 dark:hover:bg-moon-midnight text-gray-700 dark:text-moon-silver font-medium transition-colors disabled:opacity-50"
-              >
-                <svg className="w-5 h-5" viewBox="0 0 48 48">
-                  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-                  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-                  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-                  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.36-8.16 2.36-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-                </svg>
-                Continue with Google
-              </button>
-
-              <p className="text-center mt-6 text-gray-600 dark:text-moon-silver/70">
-                Don't have an account?{' '}
-                <Link to="/register" className="text-vybe-purple dark:text-moon-gold font-semibold hover:underline">
-                  Register here
-                </Link>
+      <div className="min-h-[85vh] bg-canvas text-ink border-b border-grid flex items-stretch">
+        <div className="max-w-rail mx-auto w-full border-x border-subtle grid grid-cols-1 lg:grid-cols-12">
+          {/* Left Editorial Showcase */}
+          <div className="hidden lg:flex lg:col-span-6 p-12 bg-surface border-r border-subtle flex-col justify-between relative">
+            <RegistrationCrosshair position="top-left" accent />
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-2">
+                VYBE COLLECTOR PORTAL
               </p>
-            </motion.div>
-          )}
+              <h2 className="font-display text-4xl font-bold tracking-tight">
+                Curated Archival Prints for Modern Spaces.
+              </h2>
+            </div>
 
-          {step === 2 && (
-            <motion.div
-              key="forgot-password"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              transition={{ duration: 0.3 }}
-            >
-              <div className="text-center mb-8">
-                <div className="w-16 h-16 bg-purple-100 dark:bg-moon-gold/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-purple-600 dark:text-moon-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </div>
-                <h1 className="text-3xl font-bold mb-2 dark:text-moon-silver">Reset Password</h1>
-                <p className="text-gray-600 dark:text-gray-400">
-                  We've sent a 6-digit code to
+            <div className="max-w-sm border-[10px] border-ink bg-canvas p-3 shadow-frame">
+              <img
+                src={roomAnimeImg}
+                alt="VYBE gallery room exhibition"
+                className="w-full aspect-[4/5] object-cover"
+              />
+            </div>
+
+            <p className="font-mono text-xs text-ink-muted flex items-center gap-2">
+              <LuShield className="w-4 h-4 text-vermilion" aria-hidden="true" />
+              <span>Express checkout works without an account.</span>
+            </p>
+          </div>
+
+          {/* Right Form Column */}
+          <div className="lg:col-span-6 p-6 sm:p-12 flex items-center justify-center">
+            <div className="w-full max-w-md space-y-6">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion mb-1">
+                  {step === 1 ? 'AUTHENTICATION · STEP 01' : 'RECOVERY · STEP 02'}
                 </p>
-                <p className="text-purple-600 dark:text-purple-400 font-semibold mt-1">
-                  {formData.email}
-                </p>
+                <h1 className="font-display text-3xl font-bold tracking-tight">
+                  {step === 1 ? 'Sign In to VYBE' : 'Verify Reset Code'}
+                </h1>
               </div>
 
-              <form onSubmit={handleVerifyResetCode} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold mb-2 dark:text-moon-silver">
-                    Verification Code
-                  </label>
-                  <input
+              {step === 1 ? (
+                <>
+                  <form onSubmit={handleLogin} className="space-y-4">
+                    <Input
+                      label="Email Address"
+                      type="email"
+                      required
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      placeholder="collector@vybebd.store"
+                      autoComplete="email"
+                    />
+                    <Input
+                      label="Password"
+                      type="password"
+                      required
+                      minLength={6}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      placeholder="••••••••"
+                      autoComplete="current-password"
+                    />
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleForgotPassword}
+                        className="font-mono text-xs text-ink-secondary hover:text-vermilion underline cursor-pointer"
+                      >
+                        Forgot password? Send email code
+                      </button>
+                    </div>
+
+                    <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+                      Sign In
+                    </Button>
+                  </form>
+
+                  <div className="relative flex items-center py-2">
+                    <div className="flex-grow border-t border-subtle" />
+                    <span className="px-3 font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+                      Or
+                    </span>
+                    <div className="flex-grow border-t border-subtle" />
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    disabled={loading}
+                    onClick={handleGoogleLogin}
+                    className="w-full"
+                  >
+                    <FcGoogle className="w-5 h-5" aria-hidden="true" />
+                    <span>Continue with Google</span>
+                  </Button>
+
+                  <p className="text-sm text-ink-secondary text-center pt-2">
+                    New collector?{' '}
+                    <Link to="/register" className="font-semibold text-vermilion hover:underline">
+                      Create an account
+                    </Link>
+                  </p>
+                </>
+              ) : (
+                <form onSubmit={handleVerifyResetCode} className="space-y-4">
+                  <p className="text-sm text-ink-secondary">
+                    Enter the 6-digit code sent to <strong className="text-ink">{formData.email}</strong>.
+                    {timeLeft && (
+                      <span className="block font-mono text-xs text-vermilion mt-1">
+                        Expires in: {timeLeft}
+                      </span>
+                    )}
+                  </p>
+
+                  <Input
+                    label="6-Digit Verification Code"
                     type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
                     required
+                    maxLength={6}
+                    inputMode="numeric"
                     value={verificationCode}
                     onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
-                    className="input-field text-center text-2xl tracking-widest dark:bg-moon-midnight/50 dark:border-moon-gold/20 dark:text-moon-silver dark:placeholder-moon-silver/40 dark:focus:border-moon-gold dark:focus:ring-moon-gold/50"
                     placeholder="000000"
-                    autoFocus
+                    className="font-mono text-center tracking-[0.4em] text-lg"
                   />
-                  {timeLeft && (
-                    <p className={`text-sm text-center mt-2 ${timeLeft === 'Expired' ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                      {timeLeft === 'Expired' ? 'Code expired' : `Expires in: ${timeLeft}`}
-                    </p>
-                  )}
-                </div>
 
-                <button
-                  type="submit"
-                  disabled={loading || verificationCode.length !== 6}
-                  className="w-full btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {loading ? 'Verifying...' : 'Verify & Login'}
-                </button>
-              </form>
+                  <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+                    Verify &amp; Sign In
+                  </Button>
 
-              <div className="mt-6 space-y-3">
-                <button
-                  onClick={handleResendCode}
-                  disabled={loading || (timeLeft && timeLeft !== 'Expired')}
-                  className="w-full text-purple-600 dark:text-purple-400 font-semibold hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  📧 Resend Code
-                </button>
-                
-                <button
-                  onClick={handleBackToLogin}
-                  className="w-full text-gray-600 dark:text-gray-400 font-semibold hover:underline"
-                >
-                  ← Back to Login
-                </button>
-              </div>
-
-              <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                <p className="text-sm text-blue-800 dark:text-blue-300">
-                  💡 Tip: After logging in, you can change your password in account settings
-                </p>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep(1);
+                      setVerificationCode('');
+                    }}
+                    className="w-full min-h-[44px] font-mono text-xs uppercase tracking-wider text-ink-secondary hover:text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <LuArrowLeft className="w-4 h-4" aria-hidden="true" />
+                    <span>Back to Sign In</span>
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
     </>
   );
 }

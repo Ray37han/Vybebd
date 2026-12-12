@@ -8,14 +8,14 @@ const SITE_URL = 'https://vybebd.store';
 
 const CATEGORIES = [
   'anime', 'marvel', 'dc', 'football', 'football-motivational',
-  'cricket', 'ufc', 'nba', 'f1', 'f1-motivational',
+  'cricket', 'ufc', 'nba', 'f1', 'f1-motivational', 'sports',
   'cars', 'sports-cars', 'vintage-cars', 'muscle-cars', 'vector-cars',
   'bikes', 'music', 'tv-series', 'movies', 'games',
   'motivational', 'abstract', 'minimalist', 'nature',
-  'typography', 'vintage', 'modern', 'cat-posters', 'hyper-beast', 'best-selling',
+  'typography', 'custom', 'vintage', 'modern', 'cat-posters', 'hyper-beast', 'best-selling', 'other',
   // Home Decor & Wobbler
-  'home-decor', 'cushion-cover', 'wall-clock', 'photo-frame', 'canvas-print',
-  'solar-wobbler',
+  'home-decor', 'cushion-cover', 'throw-pillow', 'wall-clock', 'photo-frame', 'canvas-print', 'table-decor',
+  'solar-wobbler', 'wobbler',
 ];
 
 function escapeXml(str) {

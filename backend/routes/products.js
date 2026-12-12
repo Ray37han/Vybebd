@@ -64,8 +64,13 @@ router.get('/', cacheMiddleware(CACHE_TTL), async (req, res) => {
       query.stock = { $gt: 0 };
     }
 
+    // ── Size filter ──
+    const { size, productType } = req.query;
+    if (size) {
+      query['sizes.name'] = size;
+    }
+
     // ── Product type filter (poster | home-decor | wobbler) ──
-    const { productType } = req.query;
     if (productType) {
       query.productType = productType;
     }
@@ -128,6 +133,7 @@ router.get('/', cacheMiddleware(CACHE_TTL), async (req, res) => {
           // Then sort by shuffleKey to randomize the order of subjects
           { $sort: { groupIndex: 1, shuffleKey: 1 } },
           { $skip: skip },
+          { $limit: limitNum },
           { $project: {
             reviews: 0,
             description: 0,
@@ -196,7 +202,7 @@ router.get('/', cacheMiddleware(CACHE_TTL), async (req, res) => {
 // @access  Public
 router.get('/search/query', cacheMiddleware(CACHE_TTL), async (req, res) => {
   try {
-    const { q, page, limit, sort: sortParam, category, tag, minPrice, maxPrice } = req.query;
+    const { q, page, limit, sort: sortParam, category, tag, size, minPrice, maxPrice } = req.query;
 
     if (!q || q.trim().length === 0) {
       return res.status(400).json({ success: false, message: 'Search query is required' });
@@ -218,6 +224,10 @@ router.get('/search/query', cacheMiddleware(CACHE_TTL), async (req, res) => {
 
     if (tag) {
       matchStage.normalizedTags = { $in: tag.split(',').map(t => t.trim().toLowerCase()) };
+    }
+
+    if (size) {
+      matchStage['sizes.name'] = size;
     }
 
     if (minPrice || maxPrice) {

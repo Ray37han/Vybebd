@@ -1,43 +1,74 @@
 import { Link } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
-import { motion } from 'framer-motion';
+import { LuArrowRight } from 'react-icons/lu';
+import { useParallaxStage, useMotionSafe } from '../motion';
+import SEOHead from '../components/SEOHead';
+import RegistrationCrosshair from '../components/ui/RegistrationCrosshair';
 
 export default function NotFound() {
+  const stageRef = useParallaxStage({ maxRotate: 8 });
+  const { allow3D } = useMotionSafe();
+
   return (
     <>
-      <Helmet>
-        <title>Page Not Found | VYBE</title>
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="description" content="The page you are looking for does not exist. Browse our premium poster collection at VYBE." />
-      </Helmet>
-      <div className="pt-24 pb-12 min-h-screen flex items-center justify-center bg-gradient-to-b from-blue-50 via-purple-50 to-pink-50 dark:from-moon-night dark:via-moon-midnight dark:to-moon-night">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center px-4"
-        >
-          <h1 className="text-8xl font-bold text-indigo-400 mb-4">404</h1>
-          <h2 className="text-2xl font-semibold text-gray-800 dark:text-white mb-4">
-            Page Not Found
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400 mb-8 max-w-md mx-auto">
-            The page you are looking for doesn't exist or has been moved. Let's get you back to something awesome.
-          </p>
-          <div className="flex gap-4 justify-center">
-            <Link
-              to="/"
-              className="px-6 py-3 rounded-xl bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition-colors"
+      <SEOHead
+        title="404 Exhibition Not Found | VYBE Bangladesh"
+        description="The requested wall art page could not be found."
+        canonicalPath="/404"
+        noIndex
+      />
+
+      <div
+        ref={stageRef}
+        style={{ '--rx': '0deg', '--ry': '0deg' }}
+        className="min-h-[80vh] bg-canvas text-ink border-b border-grid flex items-center justify-center px-4 py-12"
+      >
+        <div className="max-w-lg w-full text-center space-y-8">
+          <div className="perspective-1400 flex justify-center">
+            <div
+              className="relative w-64 aspect-[3/4] border-[10px] border-ink bg-surface p-6 flex flex-col items-center justify-center shadow-frame"
+              style={
+                allow3D
+                  ? { transform: 'rotateX(var(--rx)) rotateY(var(--ry))' }
+                  : undefined
+              }
             >
-              Go Home
-            </Link>
+              <RegistrationCrosshair position="top-left" accent />
+              <RegistrationCrosshair position="bottom-right" />
+              <span className="font-mono text-xs uppercase tracking-widest text-vermilion mb-2">
+                ERROR · 404
+              </span>
+              <span className="font-display text-6xl font-bold tracking-tight">404</span>
+              <span className="font-mono text-[11px] uppercase tracking-widest text-ink-muted mt-3">
+                Empty Frame
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h1 className="font-display text-3xl font-bold tracking-tight">
+              Exhibition Room Not Found
+            </h1>
+            <p className="text-sm text-ink-secondary">
+              This wall plate has moved or no longer exists in our archive.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-3">
             <Link
               to="/products"
-              className="px-6 py-3 rounded-xl border border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400 font-medium hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+              className="min-h-[48px] px-6 bg-vermilion text-white hover:bg-vermilion-hover font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-2 rounded-control"
             >
-              Browse Posters
+              <span>Browse Catalog</span>
+              <LuArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/"
+              className="min-h-[48px] px-6 border border-grid hover:bg-ink hover:text-canvas font-mono text-xs uppercase tracking-wider font-semibold inline-flex items-center transition-colors"
+            >
+              Return Home
             </Link>
           </div>
-        </motion.div>
+        </div>
       </div>
     </>
   );

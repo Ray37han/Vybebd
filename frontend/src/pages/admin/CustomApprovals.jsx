@@ -1,101 +1,59 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { FiClock, FiCheck, FiX, FiImage, FiType, FiAlertCircle, FiPackage, FiZoomIn } from 'react-icons/fi';
-import axios from 'axios';
+import { useState, useEffect, useCallback } from 'react';
+import { LuCheck, LuX, LuZoomIn } from 'react-icons/lu';
+import api from '../../api';
+import Tabs from '../../components/ui/Tabs';
+import Badge from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
+import Modal from '../../components/ui/Modal';
 import toast from 'react-hot-toast';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
 
 export default function CustomApprovals() {
   const [orders, setOrders] = useState([]);
   const [stats, setStats] = useState({ pending: 0, approved: 0, rejected: 0, total: 0 });
   const [loading, setLoading] = useState(true);
-  const [darkMode, setDarkMode] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('pending_admin_review');
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const [showModal, setShowModal] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
   const [processing, setProcessing] = useState(false);
-  const [statusFilter, setStatusFilter] = useState('pending_admin_review');
-  const [imageModal, setImageModal] = useState(null);
+  const [zoomImg, setZoomImg] = useState(null);
 
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    setDarkMode(savedTheme ? savedTheme === 'dark' : true);
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/admin/custom-approvals', { params: { status: statusFilter } });
+      setOrders(res.data?.orders || []);
+    } catch {
+      toast.error('Failed to load custom approvals');
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter]);
 
-    const handleThemeChange = () => {
-      const currentTheme = localStorage.getItem('theme');
-      setDarkMode(currentTheme === 'dark');
-    };
-
-    window.addEventListener('storage', handleThemeChange);
-    window.addEventListener('themeChange', handleThemeChange);
-
-    return () => {
-      window.removeEventListener('storage', handleThemeChange);
-      window.removeEventListener('themeChange', handleThemeChange);
-    };
+  const fetchStats = useCallback(async () => {
+    try {
+      const res = await api.get('/admin/custom-approvals/stats/overview');
+      setStats(res.data?.stats || { pending: 0, approved: 0, rejected: 0, total: 0 });
+    } catch {
+      // ignore
+    }
   }, []);
 
   useEffect(() => {
     fetchOrders();
     fetchStats();
-  }, [statusFilter]);
-
-  const fetchOrders = async () => {
-    try {
-      setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API_URL}/api/admin/custom-approvals`, {
-        params: { status: statusFilter },
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setOrders(response.data.orders || []);
-    } catch (error) {
-      toast.error('Failed to load custom orders');
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchStats = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API_URL}/api/admin/custom-approvals/stats/overview`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setStats(response.data.stats || { pending: 0, approved: 0, rejected: 0, total: 0 });
-    } catch (error) {
-      console.error('Failed to load stats:', error);
-    }
-  };
-
-  const handleViewOrder = (order) => {
-    setSelectedOrder(order);
-    setRejectionReason('');
-    setShowModal(true);
-  };
+  }, [fetchOrders, fetchStats]);
 
   const handleApprove = async () => {
     if (!selectedOrder) return;
-
     setProcessing(true);
     try {
-      const token = localStorage.getItem('token');
-      await axios.put(
-        `${API_URL}/api/admin/custom-approvals/${selectedOrder._id}/approve`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      
-      toast.success('Custom order approved successfully!');
-      setShowModal(false);
+      await api.put(`/admin/custom-approvals/${selectedOrder._id}/approve`, {});
+      toast.success('Custom order approved');
       setSelectedOrder(null);
       fetchOrders();
       fetchStats();
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to approve order');
-      console.error(error);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Approval failed');
     } finally {
       setProcessing(false);
     }
@@ -103,506 +61,180 @@ export default function CustomApprovals() {
 
   const handleReject = async () => {
     if (!selectedOrder) return;
-
     if (!rejectionReason.trim()) {
-      toast.error('Please provide a rejection reason');
+      toast.error('Provide a rejection reason');
       return;
     }
-
     setProcessing(true);
     try {
-      const token = localStorage.getItem('token');
-      await axios.put(
-        `${API_URL}/api/admin/custom-approvals/${selectedOrder._id}/reject`,
-        { rejectionReason: rejectionReason.trim() },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      
-      toast.success('Custom order rejected and email sent to customer');
-      setShowModal(false);
+      await api.put(`/admin/custom-approvals/${selectedOrder._id}/reject`, {
+        rejectionReason: rejectionReason.trim(),
+      });
+      toast.success('Order rejected');
       setSelectedOrder(null);
-      setRejectionReason('');
       fetchOrders();
       fetchStats();
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to reject order');
-      console.error(error);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Rejection failed');
     } finally {
       setProcessing(false);
     }
   };
 
-  const getCustomItems = (order) => {
-    if (!order || !order.items) return [];
-    return order.items.filter(item => item.customization && Object.keys(item.customization).length > 0);
-  };
-
   return (
-    <div className={`min-h-screen ${darkMode ? 'dark bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900' : 'bg-gradient-to-br from-purple-50 via-white to-blue-50'}`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className={`text-4xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'} mb-2`}>
-            🎨 Custom Order Approvals
-          </h1>
-          <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-            Review and approve custom poster orders
-          </p>
-        </div>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-xl p-6 border`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>Pending Review</p>
-                <p className={`text-3xl font-bold ${darkMode ? 'text-yellow-400' : 'text-yellow-600'}`}>{stats.pending}</p>
-              </div>
-              <FiClock className={`text-4xl ${darkMode ? 'text-yellow-400' : 'text-yellow-600'}`} />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-xl p-6 border`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>Approved</p>
-                <p className={`text-3xl font-bold ${darkMode ? 'text-green-400' : 'text-green-600'}`}>{stats.approved}</p>
-              </div>
-              <FiCheck className={`text-4xl ${darkMode ? 'text-green-400' : 'text-green-600'}`} />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-xl p-6 border`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>Rejected</p>
-                <p className={`text-3xl font-bold ${darkMode ? 'text-red-400' : 'text-red-600'}`}>{stats.rejected}</p>
-              </div>
-              <FiX className={`text-4xl ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-xl p-6 border`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>Total Custom</p>
-                <p className={`text-3xl font-bold ${darkMode ? 'text-purple-400' : 'text-purple-600'}`}>{stats.total}</p>
-              </div>
-              <FiPackage className={`text-4xl ${darkMode ? 'text-purple-400' : 'text-purple-600'}`} />
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Filters */}
-        <div className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-xl p-4 border mb-6`}>
-          <div className="flex flex-wrap gap-3">
-            {['pending_admin_review', 'processing', 'rejected', 'all'].map((filter) => (
-              <button
-                key={filter}
-                onClick={() => setStatusFilter(filter)}
-                className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                  statusFilter === filter
-                    ? 'bg-purple-600 text-white shadow-lg'
-                    : darkMode
-                    ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                {filter === 'pending_admin_review' ? 'Pending Review' : filter.charAt(0).toUpperCase() + filter.slice(1)}
-              </button>
-            ))}
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          { label: 'Pending Review', val: stats.pending, accent: true },
+          { label: 'Approved', val: stats.approved },
+          { label: 'Rejected', val: stats.rejected },
+          { label: 'Total Custom', val: stats.total },
+        ].map((s) => (
+          <div key={s.label} className="border border-subtle bg-surface p-4">
+            <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">{s.label}</p>
+            <p className={`font-display text-2xl font-bold tabular-nums mt-1 ${s.accent ? 'text-vermilion' : ''}`}>
+              {s.val}
+            </p>
           </div>
-        </div>
-
-        {/* Orders List */}
-        <div className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-xl border overflow-hidden`}>
-          {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-purple-500"></div>
-            </div>
-          ) : orders.length === 0 ? (
-            <div className="text-center py-20">
-              <FiPackage className={`mx-auto text-6xl ${darkMode ? 'text-gray-600' : 'text-gray-400'} mb-4`} />
-              <p className={`text-xl ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                No custom orders found
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className={`${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                  <tr>
-                    <th className={`px-6 py-4 text-left text-xs font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'} uppercase tracking-wider`}>
-                      Order Details
-                    </th>
-                    <th className={`px-6 py-4 text-left text-xs font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'} uppercase tracking-wider`}>
-                      Customer
-                    </th>
-                    <th className={`px-6 py-4 text-left text-xs font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'} uppercase tracking-wider`}>
-                      Custom Items
-                    </th>
-                    <th className={`px-6 py-4 text-left text-xs font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'} uppercase tracking-wider`}>
-                      Date
-                    </th>
-                    <th className={`px-6 py-4 text-left text-xs font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'} uppercase tracking-wider`}>
-                      Status
-                    </th>
-                    <th className={`px-6 py-4 text-center text-xs font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'} uppercase tracking-wider`}>
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className={`${darkMode ? 'divide-gray-700' : 'divide-gray-200'} divide-y`}>
-                  {orders.map((order) => {
-                    const customItems = getCustomItems(order);
-                    return (
-                      <motion.tr
-                        key={order._id}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className={`${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'} transition-colors`}
-                      >
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className={`font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                              {order.orderNumber}
-                            </p>
-                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                              ৳{order.pricing?.total || 0}
-                            </p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                              {order.user?.name || order.shippingAddress?.name || 'N/A'}
-                            </p>
-                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                              {order.user?.email || 'N/A'}
-                            </p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2">
-                            <FiImage className={`${darkMode ? 'text-purple-400' : 'text-purple-600'}`} />
-                            <span className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                              {customItems.length} item{customItems.length !== 1 ? 's' : ''}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                            {new Date(order.createdAt).toLocaleDateString('en-GB', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric'
-                            })}
-                          </p>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span
-                            className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold ${
-                              order.orderStatus === 'pending_admin_review'
-                                ? 'bg-yellow-100 text-yellow-800'
-                                : order.orderStatus === 'processing'
-                                ? 'bg-blue-100 text-blue-800'
-                                : order.orderStatus === 'rejected'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-gray-100 text-gray-800'
-                            }`}
-                          >
-                            {order.orderStatus === 'pending_admin_review' ? 'Pending Review' : order.orderStatus}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          <button
-                            onClick={() => handleViewOrder(order)}
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
-                          >
-                            <FiZoomIn />
-                            Review
-                          </button>
-                        </td>
-                      </motion.tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        ))}
       </div>
 
-      {/* Review Modal */}
-      {showModal && selectedOrder && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto`}
-          >
-            {/* Modal Header */}
-            <div className={`sticky top-0 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} border-b p-6 flex justify-between items-center z-10`}>
-              <div>
-                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                  Review Custom Order
-                </h2>
-                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mt-1`}>
-                  Order: {selectedOrder.orderNumber}
-                </p>
-              </div>
-              <button
-                onClick={() => setShowModal(false)}
-                className={`p-2 rounded-lg ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'} transition-colors`}
-              >
-                <FiX className={`text-2xl ${darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              </button>
-            </div>
+      <Tabs
+        active={statusFilter}
+        onChange={setStatusFilter}
+        tabs={[
+          { value: 'pending_admin_review', label: 'Pending Review', count: stats.pending },
+          { value: 'processing', label: 'Approved', count: stats.approved },
+          { value: 'rejected', label: 'Rejected', count: stats.rejected },
+          { value: 'all', label: 'All', count: stats.total },
+        ]}
+      />
 
-            {/* Modal Body */}
-            <div className="p-6 space-y-6">
-              {/* Customer Info */}
-              <div className={`${darkMode ? 'bg-gray-700' : 'bg-gray-50'} rounded-xl p-6`}>
-                <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'} mb-4`}>
-                  Customer Information
-                </h3>
-                <div className="grid grid-cols-2 gap-4">
+      {loading ? (
+        <div className="p-10 text-center font-mono text-xs text-ink-muted">Loading review queue...</div>
+      ) : orders.length === 0 ? (
+        <div className="p-10 border border-subtle bg-surface text-center font-mono text-xs text-ink-muted">
+          No custom orders in this queue
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {orders.map((ord) => {
+            const customItem = ord.items?.find((i) => i.customization) || ord.items?.[0];
+            const imgUrl = customItem?.customization?.uploadedImageUrl || customItem?.image || '';
+            return (
+              <div key={ord._id} className="border border-subtle bg-canvas p-4 flex gap-4">
+                <button
+                  type="button"
+                  onClick={() => imgUrl && setZoomImg(imgUrl)}
+                  className="w-24 aspect-[3/4] border border-grid bg-surface shrink-0 overflow-hidden relative group cursor-zoom-in"
+                >
+                  {imgUrl && <img src={imgUrl} alt="Uploaded custom artwork" className="w-full h-full object-cover" />}
+                  <span className="absolute bottom-1 right-1 bg-canvas/90 p-1 opacity-0 group-hover:opacity-100">
+                    <LuZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                </button>
+                <div className="flex-1 min-w-0 flex flex-col justify-between">
                   <div>
-                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Name</p>
-                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                      {selectedOrder.user?.name || selectedOrder.shippingAddress?.name || 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Email</p>
-                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                      {selectedOrder.user?.email || 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Phone</p>
-                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                      {selectedOrder.shippingAddress?.phone || 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Order Date</p>
-                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                      {new Date(selectedOrder.createdAt).toLocaleDateString('en-GB', {
-                        day: '2-digit',
-                        month: 'long',
-                        year: 'numeric'
-                      })}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Custom Items */}
-              {getCustomItems(selectedOrder).map((item, index) => (
-                <div key={index} className={`${darkMode ? 'bg-gray-700' : 'bg-gray-50'} rounded-xl p-6`}>
-                  <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'} mb-4`}>
-                    Custom Item #{index + 1}
-                  </h3>
-
-                  <div className="grid md:grid-cols-2 gap-6">
-                    {/* Image Preview */}
-                    {item.customization.uploadedImageUrl && (
-                      <div>
-                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-2 flex items-center gap-2`}>
-                          <FiImage /> Uploaded Image
-                        </p>
-                        <div 
-                          className="relative group cursor-pointer"
-                          onClick={() => setImageModal(item.customization.uploadedImageUrl)}
-                        >
-                          <img
-                            src={item.customization.uploadedImageUrl}
-                            alt="Custom upload"
-                            className="w-full h-64 object-cover rounded-lg border-2 border-gray-600"
-                          />
-                          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition-all rounded-lg flex items-center justify-center">
-                            <FiZoomIn className="text-white text-4xl opacity-0 group-hover:opacity-100 transition-opacity" />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Details */}
-                    <div className="space-y-4">
-                      {/* Product Info */}
-                      <div>
-                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Product</p>
-                        <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                          {item.product?.name || 'Custom Poster'}
-                        </p>
-                      </div>
-
-                      {/* Size */}
-                      <div>
-                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Size</p>
-                        <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                          {item.size}
-                        </p>
-                      </div>
-
-                      {/* Text Overlay */}
-                      {item.customization.textOverlay && (
-                        <div>
-                          <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} flex items-center gap-2 mb-2`}>
-                            <FiType /> Text Overlay
-                          </p>
-                          <div className={`${darkMode ? 'bg-gray-600' : 'bg-white'} p-3 rounded-lg`}>
-                            <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                              {item.customization.textOverlay}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Frame Color */}
-                      {item.customization.frameColor && (
-                        <div>
-                          <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Frame Color</p>
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="w-8 h-8 rounded border-2 border-gray-500"
-                              style={{ backgroundColor: item.customization.frameColor }}
-                            ></div>
-                            <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'} capitalize`}>
-                              {item.customization.frameColor}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Admin Instructions */}
-                      {item.customization.adminInstructions && (
-                        <div>
-                          <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} flex items-center gap-2 mb-2`}>
-                            <FiAlertCircle /> Special Instructions
-                          </p>
-                          <div className={`${darkMode ? 'bg-gray-600' : 'bg-white'} p-3 rounded-lg`}>
-                            <p className={`${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                              {item.customization.adminInstructions}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Price */}
-                      <div>
-                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Price</p>
-                        <p className={`text-2xl font-bold ${darkMode ? 'text-purple-400' : 'text-purple-600'}`}>
-                          ৳{item.price * item.quantity}
-                        </p>
-                      </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-mono text-xs font-bold">#{ord.orderNumber || ord._id.slice(-6)}</p>
+                      <Badge variant={ord.orderStatus === 'rejected' ? 'danger' : 'warning'}>
+                        {ord.orderStatus}
+                      </Badge>
                     </div>
+                    <p className="font-display font-semibold text-sm mt-1 truncate">
+                      {ord.user?.name || ord.shippingAddress?.name}
+                    </p>
+                    <p className="font-mono text-[11px] text-ink-muted">
+                      {customItem?.size} · Frame: {customItem?.customization?.frameColor || 'No Frame'}
+                    </p>
+                    {customItem?.customization?.textOverlay && (
+                      <p className="text-xs text-ink-secondary mt-1 truncate">
+                        Text: &ldquo;{customItem.customization.textOverlay}&rdquo;
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-3 flex gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedOrder(ord);
+                        setRejectionReason('');
+                      }}
+                    >
+                      Inspect &amp; Decide
+                    </Button>
                   </div>
                 </div>
-              ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
-              {/* Rejection Reason Input */}
-              {selectedOrder.orderStatus === 'pending_admin_review' && (
-                <div className={`${darkMode ? 'bg-red-900 bg-opacity-20 border-red-800' : 'bg-red-50 border-red-200'} rounded-xl p-6 border`}>
-                  <label className={`block text-sm font-medium ${darkMode ? 'text-red-300' : 'text-red-900'} mb-2`}>
-                    Rejection Reason (if rejecting)
+      {/* Inspection Modal */}
+      <Modal
+        open={Boolean(selectedOrder)}
+        onClose={() => setSelectedOrder(null)}
+        title={`Review Custom Order #${selectedOrder?.orderNumber || ''}`}
+        maxWidth="max-w-2xl"
+      >
+        {selectedOrder && (() => {
+          const item = selectedOrder.items?.find((i) => i.customization) || selectedOrder.items?.[0];
+          const img = item?.customization?.uploadedImageUrl || item?.image || '';
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-6">
+              <div className="sm:col-span-5 border border-grid p-2 bg-surface">
+                {img && <img src={img} alt="Customer artwork" className="w-full aspect-[3/4] object-cover" />}
+              </div>
+              <div className="sm:col-span-7 space-y-4">
+                <div className="text-sm space-y-1">
+                  <p><strong>Customer:</strong> {selectedOrder.user?.name || selectedOrder.shippingAddress?.name}</p>
+                  <p><strong>Size:</strong> {item?.size}</p>
+                  <p><strong>Frame:</strong> {item?.customization?.frameColor || 'No Frame'}</p>
+                  {item?.customization?.textOverlay && (
+                    <p><strong>Text Overlay:</strong> {item.customization.textOverlay}</p>
+                  )}
+                  {item?.customization?.adminInstructions && (
+                    <p><strong>Notes:</strong> {item.customization.adminInstructions}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="reject-reason" className="block font-mono text-xs uppercase text-ink-muted mb-1">
+                    Rejection Reason (required if rejecting)
                   </label>
                   <textarea
+                    id="reject-reason"
+                    rows={2}
                     value={rejectionReason}
                     onChange={(e) => setRejectionReason(e.target.value)}
-                    placeholder="Enter a clear reason for rejection (required if rejecting)"
-                    rows="3"
-                    className={`w-full px-4 py-3 rounded-lg ${
-                      darkMode
-                        ? 'bg-gray-800 border-gray-600 text-white placeholder-gray-500'
-                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                    } border focus:ring-2 focus:ring-red-500 focus:border-transparent`}
+                    placeholder="e.g. Low resolution image for A3 print..."
+                    className="w-full p-3 bg-canvas border border-subtle text-sm rounded-control"
                   />
                 </div>
-              )}
-            </div>
 
-            {/* Modal Footer */}
-            {selectedOrder.orderStatus === 'pending_admin_review' && (
-              <div className={`sticky bottom-0 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} border-t p-6 flex gap-4 justify-end z-10`}>
-                <button
-                  onClick={() => setShowModal(false)}
-                  disabled={processing}
-                  className={`px-6 py-3 rounded-lg font-medium ${
-                    darkMode
-                      ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  } transition-colors disabled:opacity-50`}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleReject}
-                  disabled={processing}
-                  className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                  <FiX />
-                  {processing ? 'Rejecting...' : 'Reject Order'}
-                </button>
-                <button
-                  onClick={handleApprove}
-                  disabled={processing}
-                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                  <FiCheck />
-                  {processing ? 'Approving...' : 'Approve Order'}
-                </button>
+                <div className="flex gap-2">
+                  <Button variant="primary" loading={processing} onClick={handleApprove} className="flex-1">
+                    <LuCheck className="w-4 h-4" aria-hidden="true" />
+                    <span>Approve</span>
+                  </Button>
+                  <Button variant="danger" loading={processing} onClick={handleReject} className="flex-1">
+                    <LuX className="w-4 h-4" aria-hidden="true" />
+                    <span>Reject</span>
+                  </Button>
+                </div>
               </div>
-            )}
-          </motion.div>
-        </div>
-      )}
+            </div>
+          );
+        })()}
+      </Modal>
 
-      {/* Image Zoom Modal */}
-      {imageModal && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-[60] p-4"
-          onClick={() => setImageModal(null)}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="relative max-w-5xl max-h-[90vh]"
-          >
-            <button
-              onClick={() => setImageModal(null)}
-              className="absolute -top-12 right-0 text-white hover:text-gray-300 transition-colors"
-            >
-              <FiX className="text-3xl" />
-            </button>
-            <img
-              src={imageModal}
-              alt="Zoomed view"
-              className="max-w-full max-h-[90vh] object-contain rounded-lg"
-            />
-          </motion.div>
-        </div>
-      )}
+      {/* Lightbox */}
+      <Modal open={Boolean(zoomImg)} onClose={() => setZoomImg(null)} title="Artwork Inspection" maxWidth="max-w-3xl">
+        {zoomImg && <img src={zoomImg} alt="High-resolution preview" className="max-h-[75vh] mx-auto object-contain" />}
+      </Modal>
     </div>
   );
 }

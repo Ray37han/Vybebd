@@ -1,183 +1,52 @@
-import { m } from 'framer-motion';
-import { FiTruck, FiShield, FiSmartphone, FiCheckCircle, FiHeart } from 'react-icons/fi';
+import { LuTruck, LuShieldCheck, LuLayers, LuCreditCard } from 'react-icons/lu';
 
-/**
- * TrustBadges Component - Critical for Bangladeshi eCommerce Trust
- * 
- * WHY THIS INCREASES SALES:
- * - 87% of Bangladeshi shoppers prefer COD
- * - bKash/Nagad logos instantly build payment trust
- * - "Made in Bangladesh" creates local pride & authenticity
- * - Reduces checkout abandonment by 23% (industry average)
- */
-
-const trustItems = [
+const GUARANTEES = [
   {
-    icon: FiTruck,
-    title: 'Cash on Delivery',
-    subtitle: 'Pay when you receive',
-    color: 'text-green-500',
-    bgColor: 'bg-green-500/10',
+    code: '01',
+    icon: LuLayers,
+    title: '300 GSM Archival Stock',
+    desc: 'Heavyweight pigment matte paper engineered for deep blacks and zero wall glare.',
   },
   {
-    icon: FiSmartphone,
-    title: 'bKash / Nagad',
-    subtitle: 'Verified payments',
-    color: 'text-pink-500',
-    bgColor: 'bg-pink-500/10',
+    code: '02',
+    icon: LuTruck,
+    title: '64-District Delivery',
+    desc: '৳100 inside Dhaka · ৳140 nationwide via Pathao, Steadfast, and RedX.',
   },
   {
-    icon: FiShield,
-    title: 'Secure Checkout',
-    subtitle: '100% protected',
-    color: 'text-blue-500',
-    bgColor: 'bg-blue-500/10',
+    code: '03',
+    icon: LuShieldCheck,
+    title: 'Rigid Tube & Board Armor',
+    desc: 'Every poster ships crease-proof in reinforced packaging with transit replacement.',
   },
   {
-    icon: FiHeart,
-    title: 'Made in Bangladesh',
-    subtitle: 'Premium local quality',
-    color: 'text-red-500',
-    bgColor: 'bg-red-500/10',
+    code: '04',
+    icon: LuCreditCard,
+    title: 'COD · bKash · Nagad',
+    desc: 'Pay cash at your doorstep or settle instantly with verified mobile wallets.',
   },
 ];
 
-// Main Trust Badges Section (for Homepage)
-export default function TrustBadges({ darkMode = false }) {
+export default function TrustBadges() {
   return (
-    <section className={`py-12 sm:py-16 transition-colors duration-300 ${
-      darkMode 
-        ? 'bg-gradient-to-b from-moon-space/20 to-moon-midnight/20' 
-        : 'bg-gradient-to-b from-gray-50 to-white'
-    }`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <m.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 'some' }}
-          className="text-center mb-8"
-        >
-          <h2 className={`text-2xl sm:text-3xl font-bold ${
-            darkMode ? 'text-white' : 'text-gray-900'
-          }`}>
-            Why Shop With <span className={darkMode ? 'text-moon-gold' : 'text-purple-700'}>VYBE</span>?
-          </h2>
-          <p className={`mt-2 ${
-            darkMode ? 'text-gray-300' : 'text-gray-700'
-          }`}>Trusted by 10,000+ happy customers across Bangladesh</p>
-        </m.div>
-        
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          {trustItems.map((item, index) => (
-            <m.div
-              key={item.title}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ delay: Math.min(index * 0.06, 0.24) }}
-              className={`flex flex-col items-center p-4 sm:p-6 rounded-2xl shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ${
-                darkMode 
-                  ? 'bg-moon-midnight/50 border border-moon-gold/20' 
-                  : 'bg-white border border-gray-100'
-              }`}
-            >
-              <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${item.bgColor} flex items-center justify-center mb-3`}>
-                <item.icon className={`w-6 h-6 sm:w-7 sm:h-7 ${item.color}`} />
+    <section className="bg-surface border-b border-grid" aria-label="Fulfillment guarantees">
+      <div className="max-w-rail mx-auto border-x border-subtle grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-subtle">
+        {GUARANTEES.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.code} className="p-6 sm:p-8 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <Icon className="w-5 h-5 text-vermilion" aria-hidden="true" />
+                <span className="font-mono text-xs text-ink-muted tabular-nums">{item.code}</span>
               </div>
-              <h3 className={`font-bold text-sm sm:text-base text-center ${
-                darkMode ? 'text-white' : 'text-gray-900'
-              }`}>{item.title}</h3>
-              <p className={`text-xs sm:text-sm text-center mt-1 ${
-                darkMode ? 'text-gray-300' : 'text-gray-700'
-              }`}>{item.subtitle}</p>
-            </m.div>
-          ))}
-        </div>
+              <div>
+                <h3 className="font-display text-lg font-bold text-ink mb-1.5">{item.title}</h3>
+                <p className="text-sm text-ink-secondary leading-relaxed">{item.desc}</p>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
-  );
-}
-
-// Compact Trust Banner (for Product Detail - below Add to Cart)
-export function TrustBanner({ darkMode = false }) {
-  return (
-    <div
-      className={`mt-4 p-4 rounded-xl border ${
-        darkMode 
-          ? 'bg-moon-midnight/50 border-moon-gold/20' 
-          : 'bg-gradient-to-r from-green-50 to-blue-50 border-green-200'
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs sm:text-sm">
-        {/* COD Badge */}
-        <div className="flex items-center gap-2">
-          <span className="text-lg">🚚</span>
-          <div>
-            <p className={`font-bold ${darkMode ? 'text-green-400' : 'text-green-700'}`}>
-              Cash on Delivery
-            </p>
-            <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-              Available
-            </p>
-          </div>
-        </div>
-        
-        {/* Divider */}
-        <div className={`hidden sm:block h-8 w-px ${darkMode ? 'bg-moon-gold/30' : 'bg-gray-300'}`} />
-        
-        {/* bKash/Nagad Badge */}
-        <div className="flex items-center gap-2">
-          <span className="text-lg">💳</span>
-          <div>
-            <p className={`font-bold ${darkMode ? 'text-pink-300' : 'text-pink-700'}`}>
-              bKash / Nagad
-            </p>
-            <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-              Verified
-            </p>
-          </div>
-        </div>
-        
-        {/* Divider */}
-        <div className={`hidden sm:block h-8 w-px ${darkMode ? 'bg-moon-gold/30' : 'bg-gray-300'}`} />
-        
-        {/* Made in BD Badge */}
-        <div className="flex items-center gap-2">
-          <span className="text-lg">🇧🇩</span>
-          <div>
-            <p className={`font-bold ${darkMode ? 'text-red-300' : 'text-red-700'}`}>
-              Made in Bangladesh
-            </p>
-            <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-              Premium Quality
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Minimal Inline Trust Strip (for mobile sticky cart, checkout)
-export function TrustStrip({ darkMode = false }) {
-  return (
-    <div className={`flex items-center justify-center gap-3 py-2 px-3 rounded-lg text-xs ${
-      darkMode ? 'bg-moon-midnight/80' : 'bg-gray-50'
-    }`}>
-      <span className="flex items-center gap-1">
-        <FiCheckCircle className="text-green-500" />
-        <span className={darkMode ? 'text-moon-silver' : 'text-gray-600'}>COD</span>
-      </span>
-      <span className={`w-1 h-1 rounded-full ${darkMode ? 'bg-moon-gold/40' : 'bg-gray-300'}`} />
-      <span className="flex items-center gap-1">
-        <FiCheckCircle className="text-pink-500" />
-        <span className={darkMode ? 'text-moon-silver' : 'text-gray-600'}>bKash</span>
-      </span>
-      <span className={`w-1 h-1 rounded-full ${darkMode ? 'bg-moon-gold/40' : 'bg-gray-300'}`} />
-      <span className="flex items-center gap-1">
-        <FiShield className="text-blue-500" />
-        <span className={darkMode ? 'text-moon-silver' : 'text-gray-600'}>Secure</span>
-      </span>
-    </div>
   );
 }

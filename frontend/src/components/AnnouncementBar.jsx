@@ -1,51 +1,63 @@
-import { useState, useEffect } from 'react';
-import { FiX, FiTruck } from 'react-icons/fi';
-
-/**
- * AnnouncementBar — single persistent message.
- * Dismissal is stored in sessionStorage so it survives React re-renders
- * but resets when the browser tab is closed.
- */
-
-const MESSAGE = 'Cash on Delivery available nationwide • bKash & Nagad accepted • Dhaka ৳100 / Outside ৳140';
+import { LuSun, LuMoon, LuActivity, LuPause } from 'react-icons/lu';
+import { useTheme } from '../context/ThemeContext';
 
 export default function AnnouncementBar() {
-  const [visible, setVisible] = useState(false);
-
-  // Only show if not dismissed in this session
-  useEffect(() => {
-    if (!sessionStorage.getItem('vybe-announcement-dismissed')) {
-      setVisible(true);
-    }
-  }, []);
-
-  const dismiss = () => {
-    sessionStorage.setItem('vybe-announcement-dismissed', '1');
-    setVisible(false);
-  };
-
-  if (!visible) return null;
+  const { darkMode, toggleTheme, isReducedMotion, toggleMotion } = useTheme();
 
   return (
     <div
-      className="bg-[#0B0B10] dark:bg-[#0B0B10] text-[#B0ACBE] dark:text-[#B0ACBE] py-2 px-4 relative"
-      style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
-      role="banner"
+      className="bg-[#111111] text-[#F5F5F2] dark:bg-surface dark:text-ink border-b border-grid text-[11px] font-mono tracking-wider uppercase"
+      role="region"
+      aria-label="Store announcements and display controls"
     >
-      <div className="max-w-[1200px] mx-auto flex items-center justify-center gap-2 pr-8">
-        <FiTruck className="w-3.5 h-3.5 flex-shrink-0 text-[#8B5CF6]" aria-hidden="true" />
-        <p className="text-[12px] font-medium text-center leading-tight">
-          {MESSAGE}
-        </p>
-      </div>
+      <div className="max-w-rail mx-auto px-4 min-h-[38px] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0 truncate">
+          <span className="inline-block w-2 h-2 bg-vermilion shrink-0" aria-hidden="true" />
+          <p className="truncate">
+            64 DISTRICTS DELIVERY · COD / BKASH / NAGAD · BUNDLE UP TO 40% OFF
+          </p>
+        </div>
 
-      <button
-        onClick={dismiss}
-        className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 rounded-full hover:bg-white/10 transition-colors"
-        aria-label="Dismiss announcement"
-      >
-        <FiX className="w-3.5 h-3.5" />
-      </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={darkMode ? 'Switch to Light Gallery theme' : 'Switch to Dark Gallery theme'}
+            className="min-h-[32px] px-2 inline-flex items-center gap-1.5 border border-white/25 dark:border-grid hover:border-white/60 dark:hover:border-ink rounded-control transition-colors cursor-pointer"
+          >
+            {darkMode ? (
+              <>
+                <LuSun className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Light</span>
+              </>
+            ) : (
+              <>
+                <LuMoon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Dark</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleMotion}
+            aria-label={isReducedMotion ? 'Enable live 3D motion' : 'Enable reduced motion'}
+            className="min-h-[32px] px-2 inline-flex items-center gap-1.5 border border-white/25 dark:border-grid hover:border-white/60 dark:hover:border-ink rounded-control transition-colors cursor-pointer"
+          >
+            {isReducedMotion ? (
+              <>
+                <LuPause className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Motion: Reduced</span>
+              </>
+            ) : (
+              <>
+                <LuActivity className="w-3.5 h-3.5 text-vermilion" aria-hidden="true" />
+                <span className="hidden sm:inline">Motion: Live</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
