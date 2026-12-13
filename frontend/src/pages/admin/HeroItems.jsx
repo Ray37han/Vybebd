@@ -45,6 +45,7 @@ const EMPTY_FORM = {
   ctaLink: '',
   secondaryCtaText: 'Explore Catalog',
   secondaryCtaLink: '/products',
+  position: 'center',
   order: 0,
   isActive: true,
 };
@@ -120,11 +121,14 @@ export default function HeroItemsManager() {
   const openCreateModal = (presetType = 'product') => {
     setEditingItem(null);
     setProductSearch('');
+    const usedPositions = new Set(heroItems.filter((h) => h.isActive).map((h) => h.position));
+    const freePos = ['center', 'left', 'right', 'bottom'].find((pos) => !usedPositions.has(pos)) || 'center';
 
     if (presetType === 'general') {
       setFormData({
         ...EMPTY_FORM,
         slideType: 'general',
+        position: freePos,
         order: 0,
         eyebrow: '300 GSM ARCHIVAL MATTE · 64 DISTRICTS DELIVERY',
         title: 'Museum-Grade Wall Art.',
@@ -143,6 +147,7 @@ export default function HeroItemsManager() {
       setFormData({
         ...EMPTY_FORM,
         slideType: 'solar-wobbler',
+        position: freePos,
         order: heroItems.length,
         eyebrow: '100% LIGHT-POWERED · ZERO BATTERIES',
         title: 'Solar Wobbler.',
@@ -161,6 +166,7 @@ export default function HeroItemsManager() {
       setFormData({
         ...EMPTY_FORM,
         slideType: 'product',
+        position: freePos,
         order: heroItems.length,
       });
     }
@@ -189,6 +195,7 @@ export default function HeroItemsManager() {
       ctaLink: item.ctaLink || '',
       secondaryCtaText: item.secondaryCtaText ?? 'Explore Catalog',
       secondaryCtaLink: item.secondaryCtaLink ?? '/products',
+      position: item.position || 'center',
       order: item.order ?? 0,
       isActive: item.isActive !== undefined ? item.isActive : true,
     });
@@ -250,6 +257,7 @@ export default function HeroItemsManager() {
     try {
       const payload = {
         ...formData,
+        position: formData.position || 'center',
         customImage: {
           url: formData.customImage?.url?.trim() || '',
           publicId: formData.customImage?.publicId || '',

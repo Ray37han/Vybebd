@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import sharp from 'sharp';
 import HeroItem from '../models/HeroItem.js';
 import Product from '../models/Product.js';
@@ -11,8 +12,10 @@ const router = express.Router();
 
 const POPULATE_PRODUCT_FIELDS = 'name images category basePrice originalPrice';
 
-// Safely drop legacy unique index so admins can create unlimited active hero slides
-HeroItem.collection.dropIndex('position_1_isActive_1').catch(() => {});
+// Safely drop legacy unique index after MongoDB connects so unlimited active hero slides work
+mongoose.connection.once('open', () => {
+  HeroItem.collection.dropIndex('position_1_isActive_1').catch(() => {});
+});
 
 // @route   GET /api/hero-items/admin
 // @desc    Get all hero items (including inactive)
