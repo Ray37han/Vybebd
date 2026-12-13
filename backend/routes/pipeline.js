@@ -34,18 +34,33 @@ const DELIVERY_STATUSES = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Del
 function buildProductsFromPayload(body = {}) {
   if (Array.isArray(body.products) && body.products.length > 0) {
     return body.products
-      .map((item) => ({
-        name:        String(item?.name || '').trim(),
-        productId:   String(item?.productId || '').trim(),
-        productType: String(item?.productType || '').trim(),   // 'poster' | 'home-decor' | 'wobbler'
-        quantity:    Number(item?.quantity) > 0 ? Number(item.quantity) : 1,
-        price:       Number(item?.price) >= 0 ? Number(item.price) : 0,
-        image_url:   String(item?.image_url || '').trim(),
-        size:        String(item?.size || '').trim(),
-        tier:        String(item?.tier || '').trim(),          // Standard | Premium
-        frame:       String(item?.frame || '').trim(),
-        frameColor:  String(item?.frameColor || '').trim(),
-      }))
+      .map((item) => {
+        const uploadedUrl = String(item?.uploadedImageUrl || '').trim();
+        const isCustom = Boolean(
+          item?.isCustom ||
+          item?.productType === 'custom' ||
+          uploadedUrl ||
+          String(item?.name || '').toLowerCase().includes('custom')
+        );
+        return {
+          name:                  String(item?.name || '').trim(),
+          productId:             String(item?.productId || '').trim(),
+          productType:           String(item?.productType || (isCustom ? 'custom' : '')).trim(),
+          quantity:              Number(item?.quantity) > 0 ? Number(item.quantity) : 1,
+          price:                 Number(item?.price) >= 0 ? Number(item.price) : 0,
+          image_url:             String(item?.image_url || uploadedUrl || '').trim(),
+          size:                  String(item?.size || '').trim(),
+          tier:                  String(item?.tier || '').trim(),
+          frame:                 String(item?.frame || '').trim(),
+          frameColor:            String(item?.frameColor || item?.frame || '').trim(),
+          isCustom,
+          uploadedImageUrl:      uploadedUrl || (isCustom ? String(item?.image_url || '').trim() : ''),
+          uploadedImagePublicId: String(item?.uploadedImagePublicId || '').trim(),
+          textOverlay:           String(item?.textOverlay || '').trim(),
+          adminInstructions:     String(item?.adminInstructions || '').trim(),
+          customStatus:          'pending',
+        };
+      })
       .filter((item) => item.name);
   }
 
@@ -54,12 +69,19 @@ function buildProductsFromPayload(body = {}) {
     return [];
   }
 
+  const fallbackImg = String(body.productImageUrl || body.image_url || '').trim();
+  const isCustomFallback = Boolean(body.isCustomOrder || fallbackName.toLowerCase().includes('custom'));
+
   return [{
     name:      fallbackName,
     productId: String(body.productId || '').trim(),
+    productType: isCustomFallback ? 'custom' : '',
     quantity:  Number(body.quantity) > 0 ? Number(body.quantity) : 1,
     price:     Number(body.price) >= 0 ? Number(body.price) : 0,
-    image_url: String(body.productImageUrl || body.image_url || '').trim(),
+    image_url: fallbackImg,
+    isCustom:  isCustomFallback,
+    uploadedImageUrl: isCustomFallback ? fallbackImg : '',
+    customStatus: 'pending',
   }];
 }
 
@@ -269,6 +291,13 @@ router.post('/create', orderRateLimiter, createOrderValidators, async (req, res)
     /* 3. Generate Order ID */
     const orderId = await generateOrderId();
 
+    const isCustomOrder = Boolean(
+      req.body.isCustomOrder ||
+      normalizedProducts.some(
+        (p) => p.isCustom || p.productType === 'custom' || p.uploadedImageUrl
+      )
+    );
+
     /* 4. Persist to MongoDB */
     const newOrder = await PipelineOrder.create({
       orderId,
@@ -279,6 +308,7 @@ router.post('/create', orderRateLimiter, createOrderValidators, async (req, res)
       quantity: qty, price: prc, total,
       subtotal: selectedSubtotal,
       deliveryCharge,
+      isCustomOrder,
       products: normalizedProducts,
       paymentMethod,
       transactionId,
@@ -341,6 +371,82 @@ router.post('/create', orderRateLimiter, createOrderValidators, async (req, res)
   } catch (err) {
     console.error('[Pipeline] Create order error:', err);
     return res.status(500).json({ success: false, message: 'Failed to place order. Please try again.' });
+  }
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CUSTOMER ROUTE: orders placed through Quick Checkout by the signed-in user
+   GET /api/pipeline/my-orders   (JWT, any role)
+   Matched only on verified identifiers: phone (OTP/profile) and verified email.
+═══════════════════════════════════════════════════════════════════════════ */
+function normalizeBdPhone(raw = '') {
+  let digits = String(raw).replace(/\D/g, '');
+  if (digits.startsWith('880')) digits = digits.slice(3);
+  if (digits.length === 10 && digits.startsWith('1')) digits = `0${digits}`;
+  return /^01[3-9]\d{8}$/.test(digits) ? digits : '';
+}
+
+router.get('/my-orders', protect, async (req, res) => {
+  try {
+    const phone = normalizeBdPhone(req.user?.phone);
+    const email = req.user?.emailVerified === true && req.user?.email
+      ? String(req.user.email).toLowerCase().trim()
+      : '';
+
+    const or = [];
+    if (phone) or.push({ phone });
+    if (email) or.push({ email });
+    if (or.length === 0) return res.json({ success: true, data: [], count: 0 });
+
+    const docs = await PipelineOrder.find({ $or: or })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+
+    const data = docs.map((o) => ({
+      _id: o._id,
+      orderId: o.orderId,
+      status: o.status,
+      createdAt: o.createdAt,
+      subtotal: o.subtotal || 0,
+      deliveryCharge: o.deliveryCharge || 0,
+      total: o.total || 0,
+      paymentMethod: o.paymentMethod,
+      district: o.district,
+      address: o.address,
+      courier: o.courier || '',
+      trackingId: o.trackingId || '',
+      isCustomOrder: Boolean(o.isCustomOrder),
+      products: (Array.isArray(o.products) && o.products.length > 0
+        ? o.products
+        : [{ name: o.productName, quantity: o.quantity, price: o.price, image_url: o.productImageUrl }]
+      ).map((p) => ({
+        name: p.name,
+        productId: p.productId || '',
+        size: p.size || '',
+        tier: p.tier || '',
+        frame: p.frame || '',
+        frameColor: p.frameColor || '',
+        quantity: p.quantity || 1,
+        price: p.price || 0,
+        image_url: p.image_url || '',
+        isCustom: Boolean(p.isCustom),
+        uploadedImageUrl: p.uploadedImageUrl || '',
+        textOverlay: p.textOverlay || '',
+        customStatus: p.customStatus || '',
+        rejectionReason: p.rejectionReason || '',
+      })),
+      statusTimeline: (o.statusTimeline || []).map((t) => ({
+        status: t.status,
+        changedAt: t.changedAt,
+        note: t.note || '',
+      })),
+    }));
+
+    res.json({ success: true, data, count: data.length });
+  } catch (err) {
+    console.error('[Pipeline] my-orders error:', err);
+    res.status(500).json({ success: false, message: 'Failed to load your orders' });
   }
 });
 

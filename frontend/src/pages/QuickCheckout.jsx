@@ -54,6 +54,10 @@ export default function QuickCheckout() {
   const urlQty = parseInt(params.get('qty') || '1', 10);
   const urlSize = params.get('size') || '';
   const urlFrame = params.get('frame') || '';
+  const urlIsCustom = params.get('isCustom') === '1';
+  const urlPublicId = params.get('publicId') || '';
+  const urlTextOverlay = params.get('textOverlay') || '';
+  const urlInstructions = params.get('instructions') || '';
   const fromCart = params.get('fromCart') === '1' || params.get('fromCart') === 'true';
 
   const [form, setForm] = useState({
@@ -145,6 +149,63 @@ export default function QuickCheckout() {
     setApiError('');
 
     try {
+      const orderProducts =
+        fromCart && cartItems?.length > 0
+          ? cartItems.map((item) => {
+              const variant =
+                item.product?.sizes?.find(
+                  (s) => s.name === item.size && (s.tier || 'Standard') === (item.tier || 'Standard')
+                ) || item.product?.sizes?.find((s) => s.name === item.size && !s.tier);
+              const price = variant?.price || item.product?.basePrice || 0;
+              const customUrl = item.customization?.uploadedImageUrl || '';
+              const isCustomItem = Boolean(
+                item.customization ||
+                item.product?.category === 'custom' ||
+                String(item.product?._id || '').startsWith('custom_')
+              );
+              const imgUrl =
+                customUrl ||
+                item.product?.images?.[0]?.urls?.thumbnail ||
+                item.product?.images?.[0]?.url ||
+                '';
+
+              return {
+                name: item.product?.name || form.productName.trim(),
+                productId: item.product?._id || '',
+                productType: isCustomItem ? 'custom' : (item.product?.productType || 'poster'),
+                quantity: parseInt(item.quantity, 10),
+                price: parseFloat(price),
+                image_url: imgUrl,
+                size: item.size || '',
+                tier: item.tier || '',
+                frame: item.frame || '',
+                frameColor: item.customization?.frameColor || item.frame || '',
+                isCustom: isCustomItem,
+                uploadedImageUrl: customUrl,
+                uploadedImagePublicId: item.customization?.uploadedImagePublicId || '',
+                textOverlay: item.customization?.textOverlay || '',
+                adminInstructions: item.customization?.adminInstructions || '',
+              };
+            })
+          : [
+              {
+                name: form.productName.trim(),
+                productId: form.productId?.trim() || '',
+                productType: urlIsCustom ? 'custom' : '',
+                quantity: parseInt(form.quantity, 10),
+                price: parseFloat(form.price),
+                image_url: form.productImageUrl?.trim() || '',
+                size: urlSize,
+                frame: urlFrame,
+                frameColor: urlFrame,
+                isCustom: urlIsCustom,
+                uploadedImageUrl: urlIsCustom ? (form.productImageUrl?.trim() || '') : '',
+                uploadedImagePublicId: urlPublicId,
+                textOverlay: urlTextOverlay,
+                adminInstructions: urlInstructions,
+              },
+            ];
+
       const payload = {
         customerName: form.customerName.trim(),
         phone: form.phone.trim(),
@@ -157,39 +218,8 @@ export default function QuickCheckout() {
         productImageUrl: form.productImageUrl?.trim() || '',
         price: parseFloat(form.price),
         quantity: parseInt(form.quantity, 10),
-        products:
-          fromCart && cartItems?.length > 0
-            ? cartItems.map((item) => {
-                const variant =
-                  item.product?.sizes?.find(
-                    (s) => s.name === item.size && (s.tier || 'Standard') === (item.tier || 'Standard')
-                  ) || item.product?.sizes?.find((s) => s.name === item.size && !s.tier);
-                const price = variant?.price || item.product?.basePrice || 0;
-
-                return {
-                  name: item.product?.name || form.productName.trim(),
-                  productId: item.product?._id || '',
-                  productType: item.product?.productType || 'poster',
-                  quantity: parseInt(item.quantity, 10),
-                  price: parseFloat(price),
-                  image_url: item.product?.images?.[0]?.urls?.thumbnail || item.product?.images?.[0]?.url || '',
-                  size: item.size || '',
-                  tier: item.tier || '',
-                  frame: item.frame || '',
-                  frameColor: item.customization?.frameColor || '',
-                };
-              })
-            : [
-                {
-                  name: form.productName.trim(),
-                  productId: form.productId?.trim() || '',
-                  quantity: parseInt(form.quantity, 10),
-                  price: parseFloat(form.price),
-                  image_url: form.productImageUrl?.trim() || '',
-                  size: urlSize,
-                  frame: urlFrame,
-                },
-              ],
+        isCustomOrder: urlIsCustom || orderProducts.some((p) => p.isCustom),
+        products: orderProducts,
         paymentMethod: form.paymentMethod,
         transactionId: form.transactionId.trim(),
         pageUrl: window.location.href,

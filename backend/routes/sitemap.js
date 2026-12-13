@@ -1,5 +1,6 @@
 import express from 'express';
 import Product from '../models/Product.js';
+import Category from '../models/Category.js';
 import { getProductImageUrls } from '../utils/cloudinaryTransform.js';
 
 const router = express.Router();
@@ -35,11 +36,18 @@ function formatDate(date) {
 // GET /api/sitemap — dynamic XML sitemap
 router.get('/sitemap', async (req, res) => {
   try {
-    // Fetch all active products (only fields needed for sitemap)
-    const products = await Product.find(
-      { isActive: true },
-      '_id name updatedAt category images'
-    ).lean();
+    // Fetch active products & live categories
+    const [products, dbCats] = await Promise.all([
+      Product.find({ isActive: true }, '_id name updatedAt category images').lean(),
+      Category.find({ isActive: true }, 'slug').lean(),
+    ]);
+
+    const liveCategories = Array.from(
+      new Set([
+        ...products.map((p) => String(p.category || '').toLowerCase()).filter(Boolean),
+        ...dbCats.map((c) => String(c.slug || '').toLowerCase()).filter(Boolean),
+      ])
+    );
 
     const today = formatDate(new Date());
 
@@ -93,8 +101,8 @@ router.get('/sitemap', async (req, res) => {
   </url>
 
   <!-- Category Pages -->
-${CATEGORIES.map(cat => `  <url>
-    <loc>${SITE_URL}/products?category=${cat}</loc>
+${liveCategories.map(cat => `  <url>
+    <loc>${SITE_URL}/products?category=${encodeURIComponent(cat)}</loc>
     <lastmod>${today}</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>

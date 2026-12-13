@@ -216,9 +216,17 @@ router.get('/search/query', cacheMiddleware(CACHE_TTL), async (req, res) => {
     
     if (category) {
       if (category.includes(',')) {
-        matchStage.normalizedCategory = { $in: category.split(',').map(c => c.trim().toLowerCase()) };
+        const categories = category.split(',').map(c => c.trim().toLowerCase());
+        matchStage.$or = [
+          { normalizedCategory: { $in: categories } },
+          { category: { $in: categories } },
+        ];
       } else {
-        matchStage.normalizedCategory = category.toLowerCase();
+        const cleanCat = category.trim().toLowerCase();
+        matchStage.$or = [
+          { normalizedCategory: cleanCat },
+          { category: cleanCat },
+        ];
       }
     }
 

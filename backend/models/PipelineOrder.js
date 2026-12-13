@@ -22,6 +22,13 @@ const pipelineProductSchema = new mongoose.Schema(
     tier:         { type: String, trim: true, default: '' }, // Standard | Premium
     frame:        { type: String, trim: true, default: '' },
     frameColor:   { type: String, trim: true, default: '' },
+    isCustom:              { type: Boolean, default: false },
+    uploadedImageUrl:      { type: String, trim: true, default: '' },
+    uploadedImagePublicId: { type: String, trim: true, default: '' },
+    textOverlay:           { type: String, trim: true, default: '' },
+    adminInstructions:     { type: String, trim: true, default: '' },
+    customStatus:          { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    rejectionReason:       { type: String, trim: true, default: '' },
   },
   { _id: false }
 );
@@ -90,6 +97,7 @@ const pipelineOrderSchema = new mongoose.Schema(
     subtotal:     { type: Number, min: 0, default: 0 },
     deliveryCharge: { type: Number, min: 0, default: 0 },
     total:        { type: Number, required: true, min: 0 },
+    isCustomOrder: { type: Boolean, default: false, index: true },
     products: {
       type: [pipelineProductSchema],
       default: [],

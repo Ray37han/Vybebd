@@ -8,6 +8,7 @@ import {
   LuPackage,
   LuFileCheck,
   LuLayers,
+  LuTags,
   LuUpload,
   LuImage,
   LuSparkles,
@@ -51,6 +52,7 @@ const NAV_GROUPS = [
     group: 'Catalog & Merch',
     items: [
       { label: 'Products', to: '/admin/products', icon: LuLayers },
+      { label: 'Categories', to: '/admin/categories', icon: LuTags },
       { label: 'Bulk Import', to: '/admin/bulk-import', icon: LuUpload },
       { label: 'Hero Items', to: '/admin/hero-items', icon: LuImage },
       { label: 'Featured Posters', to: '/admin/featured-posters', icon: LuSparkles },

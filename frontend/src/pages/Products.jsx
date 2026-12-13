@@ -13,7 +13,6 @@ import {
 import { productsAPI, categoriesAPI } from '../api';
 import { useCartStore } from '../store';
 import {
-  ALL_PRODUCT_CATEGORIES,
   CATEGORY_SEO_MAP,
   getCategoryLabel,
 } from '../constants/categories';
@@ -37,20 +36,6 @@ const SORT_OPTIONS = [
 
 const SIZE_FILTERS = ['A5', 'A4', 'A3', '12x18', '16x20', '18x24', '24x36'];
 
-const EXTRA_CATALOG_CATS = [
-  'home-decor',
-  'cushion-cover',
-  'throw-pillow',
-  'wall-clock',
-  'photo-frame',
-  'canvas-print',
-  'table-decor',
-  'solar-wobbler',
-  'wobbler',
-];
-
-const ALL_CATEGORIES = Array.from(new Set([...ALL_PRODUCT_CATEGORIES, ...EXTRA_CATALOG_CATS]));
-
 // Parent slug expansion so choosing "Cars" or "Football" returns all sub-categories cleanly
 const CATEGORY_EXPANSION = {
   cars: 'cars,sports-cars,vintage-cars,muscle-cars,vector-cars',
@@ -69,6 +54,7 @@ export default function Products() {
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [liveCategories, setLiveCategories] = useState([]);
   const [desktopRailOpen, setDesktopRailOpen] = useState(true);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
@@ -112,10 +98,27 @@ export default function Products() {
   }, [activeMaxPrice]);
 
   useEffect(() => {
+    let active = true;
+    categoriesAPI
+      .getAll()
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        setLiveCategories(rows);
+      })
+      .catch(() => {
+        // leave empty on error
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (activeCategory) {
-      const primarySlug = activeCategory.split(',')[0];
+      const targetSlug = CATEGORY_EXPANSION[activeCategory] || activeCategory;
       categoriesAPI
-        .getTags(primarySlug)
+        .getTags(targetSlug)
         .then((res) => {
           const rows = Array.isArray(res?.data) ? res.data : [];
           // Normalize { tag, count } or string items so React never renders an object child
@@ -285,7 +288,33 @@ export default function Products() {
     toast.success(`Added ${product.name} (${firstSize})`);
   };
 
-  const categoryLabel = getCategoryLabel(activeCategory);
+  const filterCategories = useMemo(() => {
+    const map = new Map();
+    liveCategories.forEach((cat) => {
+      if (!cat?.slug) return;
+      map.set(cat.slug, {
+        slug: cat.slug,
+        label: cat.displayName || getCategoryLabel(cat.slug),
+        count: Number(cat.productCount || 0),
+        isCustom: Boolean(cat.isCustom),
+      });
+    });
+    if (activeCategory && !map.has(activeCategory)) {
+      map.set(activeCategory, {
+        slug: activeCategory,
+        label: getCategoryLabel(activeCategory),
+        count: null,
+        isCustom: false,
+      });
+    }
+    return Array.from(map.values());
+  }, [liveCategories, activeCategory]);
+
+  const categoryLabel = useMemo(() => {
+    if (!activeCategory) return 'All Posters';
+    const match = liveCategories.find((c) => c.slug === activeCategory);
+    return match?.displayName || getCategoryLabel(activeCategory);
+  }, [liveCategories, activeCategory]);
   const seoInfo = CATEGORY_SEO_MAP[activeCategory] || {
     title: activeCategory
       ? `${categoryLabel} Posters in Bangladesh | Archival 300 GSM Prints — VYBE`
@@ -353,12 +382,12 @@ export default function Products() {
 
   const FilterPanelContent = () => (
     <div className="space-y-6">
-      {/* Categories */}
+      {/* Categories (Live DB + Admin-Created) */}
       <div>
         <p className="font-mono text-[11px] uppercase tracking-widest text-vermilion font-semibold mb-3">
-          Categories ({ALL_CATEGORIES.length})
+          Categories ({filterCategories.length})
         </p>
-        <div className="flex flex-wrap gap-1.5 max-h-[300px] overflow-y-auto pr-1">
+        <div className="flex flex-wrap gap-1.5 max-h-[320px] overflow-y-auto pr-1">
           <button
             type="button"
             onClick={() => {
@@ -373,14 +402,14 @@ export default function Products() {
           >
             All Prints
           </button>
-          {ALL_CATEGORIES.map((slug) => {
-            const selected = activeCategory === slug;
+          {filterCategories.map((cat) => {
+            const selected = activeCategory === cat.slug;
             return (
               <button
-                key={slug}
+                key={cat.slug}
                 type="button"
                 onClick={() => {
-                  updateFilter('category', slug);
+                  updateFilter('category', cat.slug);
                   setMobileFilterOpen(false);
                 }}
                 className={`px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider border rounded-control cursor-pointer transition-colors ${
@@ -389,7 +418,8 @@ export default function Products() {
                     : 'bg-canvas text-ink-secondary border-subtle hover:border-grid'
                 }`}
               >
-                {getCategoryLabel(slug)}
+                {cat.label}
+                {cat.count > 0 ? ` (${cat.count})` : ''}
               </button>
             );
           })}
@@ -736,7 +766,7 @@ export default function Products() {
         open={mobileFilterOpen}
         onClose={() => setMobileFilterOpen(false)}
         title="Filter Archive"
-        subtitle="33 Categories · Formats · Price"
+        subtitle="Live Categories · Formats · Price"
         side="left"
       >
         <FilterPanelContent />

@@ -214,7 +214,7 @@ export default function OrderConfirmed() {
               <LuArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <a
-              href={`https://wa.me/8801725782834?text=${encodeURIComponent(
+              href={`https://wa.me/8801410809138?text=${encodeURIComponent(
                 `Hi VYBE, checking on my order ${orderId}`
               )}`}
               target="_blank"

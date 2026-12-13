@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { LuPlus, LuTrash2, LuPencil, LuDownload, LuSearch, LuX } from 'react-icons/lu';
-import { adminAPI, productsAPI } from '../../api';
+import { adminAPI, productsAPI, categoriesAPI } from '../../api';
 import { ALL_PRODUCT_CATEGORIES } from '../../constants/categories';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -56,19 +56,24 @@ export default function AdminProducts() {
   });
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
+  const [dbCategories, setDbCategories] = useState([]);
 
-  const activeCategories =
-    formData.productType === 'wobbler'
-      ? ['solar-wobbler', 'wobbler']
-      : formData.productType === 'home-decor'
-      ? HOME_DECOR_CATS
-      : ALL_PRODUCT_CATEGORIES;
+  const activeCategories = useMemo(() => {
+    if (formData.productType === 'wobbler') return ['solar-wobbler', 'wobbler'];
+    if (formData.productType === 'home-decor') return HOME_DECOR_CATS;
+    const dbSlugs = dbCategories.map((c) => c.slug).filter(Boolean);
+    return Array.from(new Set([...dbSlugs, ...ALL_PRODUCT_CATEGORIES]));
+  }, [formData.productType, dbCategories]);
 
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await productsAPI.getAll({ limit: 500 });
+      const [res, catRes] = await Promise.all([
+        productsAPI.getAll({ limit: 500 }),
+        categoriesAPI.getAdminAll().catch(() => categoriesAPI.getAll()).catch(() => ({ data: [] })),
+      ]);
       setProducts(res.data || res.products || []);
+      setDbCategories(catRes?.data || []);
     } catch {
       toast.error('Failed to load products');
     } finally {

@@ -45,7 +45,7 @@ export default function Footer() {
                 <FaFacebook className="w-4 h-4" aria-hidden="true" />
               </a>
               <a
-                href="https://wa.me/8801725782834"
+                href="https://wa.me/8801410809138"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="VYBE WhatsApp Support"

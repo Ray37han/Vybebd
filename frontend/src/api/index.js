@@ -104,11 +104,16 @@ export const productsAPI = {
 
 // Categories API
 export const categoriesAPI = {
-  getAll: () => api.get('/categories').then(res => res.data),
+  getAll: (params) => api.get('/categories', { params }).then(res => res.data),
+  getAdminAll: () => api.get('/categories/admin/all').then(res => res.data),
   getTree: () => api.get('/categories/tree').then(res => res.data),
   getOne: (slug) => api.get(`/categories/${slug}`).then(res => res.data),
   getTags: (slug) => api.get(`/categories/${slug}/tags`).then(res => res.data),
   getTrending: () => api.get('/categories/stats/trending').then(res => res.data),
+  create: (data) => api.post('/categories', data).then(res => res.data),
+  update: (id, data) => api.put(`/categories/${id}`, data).then(res => res.data),
+  remove: (id, reassignTo) => api.delete(`/categories/${id}`, { params: reassignTo ? { reassignTo } : {} }).then(res => res.data),
+  sync: () => api.post('/categories/sync').then(res => res.data),
 };
 
 // Recently Viewed (client-side with localStorage)
@@ -158,6 +163,8 @@ export const cartAPI = {
 export const ordersAPI = {
   create: (data) => api.post('/orders', data).then(res => res.data),
   getMyOrders: () => api.get('/orders/my-orders').then(res => res.data),
+  getMyPipelineOrders: () => api.get('/pipeline/my-orders').then(res => res.data),
+  cancel: (id) => api.put(`/orders/${id}/cancel`).then(res => res.data),
   getOne: (id) => api.get(`/orders/${id}`).then(res => res.data),
 };
 

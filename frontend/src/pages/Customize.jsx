@@ -160,7 +160,11 @@ export default function Customize() {
   };
 
   const handleAddToBag = () => {
-    if (!previewUrl && !uploadedMeta?.url) {
+    if (uploading) {
+      toast.error('Please wait for image upload to finish');
+      return;
+    }
+    if (!uploadedMeta?.url) {
       toast.error('Upload your artwork first');
       return;
     }
@@ -170,19 +174,27 @@ export default function Customize() {
   };
 
   const handleDirectOrder = () => {
-    if (!previewUrl && !uploadedMeta?.url) {
+    if (uploading) {
+      toast.error('Please wait for image upload to finish');
+      return;
+    }
+    if (!uploadedMeta?.url) {
       toast.error('Upload your artwork first');
       return;
     }
     const qs = new URLSearchParams({
-      productId: uploadedMeta?.publicId || 'custom-studio',
+      isCustom: '1',
+      productId: uploadedMeta.publicId || 'custom-studio',
       name: `Custom Poster – ${selectedSize.name} (${selectedFrame.label})${textOverlay ? ` [${textOverlay.slice(0, 24)}]` : ''}`,
       price: String(totalPrice),
       qty: '1',
       size: selectedSize.name,
       frame: selectedFrame.id,
+      image: uploadedMeta.url,
     });
-    if (uploadedMeta?.url) qs.set('image', uploadedMeta.url);
+    if (uploadedMeta.publicId) qs.set('publicId', uploadedMeta.publicId);
+    if (textOverlay.trim()) qs.set('textOverlay', textOverlay.trim());
+    if (instructions.trim()) qs.set('instructions', instructions.trim());
     navigate(`/quick-checkout?${qs.toString()}`);
   };
 
@@ -481,13 +493,17 @@ export default function Customize() {
                 </Button>
 
                 <a
-                  href="https://wa.me/8801410809138"
+                  href={`https://wa.me/8801410809138?text=${encodeURIComponent(
+                    `Hi VYBE! I need more details about a custom ${selectedSize.name} (${selectedFrame.label}) poster order.${
+                      textOverlay.trim() ? ` Text note: "${textOverlay.trim()}"` : ''
+                    }`
+                  )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full min-h-[44px] border border-subtle bg-surface hover:border-grid inline-flex items-center justify-center gap-2 font-mono text-xs uppercase tracking-wider text-ink transition-colors"
+                  className="w-full min-h-[44px] px-4 border border-grid bg-surface hover:bg-ink hover:text-canvas inline-flex items-center justify-center gap-2 font-mono text-xs uppercase tracking-wider font-semibold text-ink transition-colors"
                 >
-                  <FaWhatsapp className="w-4 h-4 text-status-success" aria-hidden="true" />
-                  <span>Need Designer Help? WhatsApp Studio</span>
+                  <FaWhatsapp className="w-4 h-4 text-status-success shrink-0" aria-hidden="true" />
+                  <span>For more details, contact our WhatsApp</span>
                 </a>
               </div>
             </div>

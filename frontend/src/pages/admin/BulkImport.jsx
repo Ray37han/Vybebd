@@ -1,6 +1,6 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { LuUpload, LuCheck, LuTrash2, LuArrowRight } from 'react-icons/lu';
-import { adminAPI } from '../../api';
+import { adminAPI, categoriesAPI } from '../../api';
 import { ALL_PRODUCT_CATEGORIES } from '../../constants/categories';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -49,7 +49,24 @@ export default function BulkImport() {
   const [globalCategory, setGlobalCategory] = useState('');
   const [globalBasePrice, setGlobalBasePrice] = useState('');
   const [globalOriginalPrice, setGlobalOriginalPrice] = useState('');
+  const [dbCategorySlugs, setDbCategorySlugs] = useState([]);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    categoriesAPI
+      .getAdminAll()
+      .catch(() => categoriesAPI.getAll())
+      .then((res) => {
+        const slugs = (res?.data || []).map((c) => c.slug).filter(Boolean);
+        setDbCategorySlugs(slugs);
+      })
+      .catch(() => {});
+  }, []);
+
+  const categoryOptions = useMemo(
+    () => Array.from(new Set([...dbCategorySlugs, ...ALL_PRODUCT_CATEGORIES])),
+    [dbCategorySlugs]
+  );
 
   const addFiles = useCallback((incoming) => {
     const valid = [...incoming].filter((f) => ['image/jpeg', 'image/png', 'image/webp'].includes(f.type));
@@ -172,7 +189,7 @@ export default function BulkImport() {
               className="min-h-[44px] px-3 bg-surface border border-subtle text-xs font-mono"
             >
               <option value="">Auto-detect category from filename</option>
-              {ALL_PRODUCT_CATEGORIES.map((c) => (
+              {categoryOptions.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
@@ -242,7 +259,7 @@ export default function BulkImport() {
                         }}
                         className="px-2 py-1 border border-subtle bg-surface text-xs font-mono"
                       >
-                        {ALL_PRODUCT_CATEGORIES.map((c) => (
+                        {categoryOptions.map((c) => (
                           <option key={c} value={c}>{c}</option>
                         ))}
                       </select>

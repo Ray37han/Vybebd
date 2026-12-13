@@ -47,7 +47,7 @@ export default function PrivacyPolicy() {
               <h2 className="font-display text-xl font-bold text-ink">3. Data Protection &amp; Contact</h2>
               <p>
                 We never sell customer data to third parties. For data inquiries or deletion requests,
-                contact VYBE support via WhatsApp (+880 1725-782834) or Instagram (@vybe.bd).
+                contact VYBE support via WhatsApp (+880 1410-809138) or Instagram (@vybe.bd).
               </p>
             </section>
           </div>

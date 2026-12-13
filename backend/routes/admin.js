@@ -223,9 +223,10 @@ router.post('/products', upload.array('images', 5), processImages, handleMulterE
     // Transform images for response (add watermarked URLs)
     const productWithUrls = transformProductImages(product.toObject());
 
-    // Invalidate product caches
+    // Invalidate product + category caches
     await invalidateCache('cache:/api/products*');
     await invalidateCache('cache:/api/admin/products*');
+    await invalidateCache('cache:/api/categories*');
 
     console.log('✅ Product created successfully:', product._id);
     res.status(201).json({
@@ -344,9 +345,10 @@ router.put('/products/:id', upload.array('images', 5), processImages, handleMult
     Object.assign(product, updateData);
     await product.save();
 
-    // Invalidate product caches
+    // Invalidate product + category caches
     await invalidateCache('cache:/api/products*');
     await invalidateCache('cache:/api/admin/products*');
+    await invalidateCache('cache:/api/categories*');
 
     console.log('✅ Product updated successfully:', product._id);
     res.json({
@@ -391,9 +393,10 @@ router.delete('/products/:id', async (req, res) => {
 
     await product.deleteOne();
 
-    // Invalidate product caches
+    // Invalidate product + category caches
     await invalidateCache('cache:/api/products*');
     await invalidateCache('cache:/api/admin/products*');
+    await invalidateCache('cache:/api/categories*');
 
     res.json({
       success: true,
@@ -433,9 +436,10 @@ router.post('/products/bulk-delete', async (req, res) => {
 
     await Product.deleteMany({ _id: { $in: ids } });
 
-    // Invalidate product caches
+    // Invalidate product + category caches
     await invalidateCache('cache:/api/products*');
     await invalidateCache('cache:/api/admin/products*');
+    await invalidateCache('cache:/api/categories*');
 
     res.json({
       success: true,

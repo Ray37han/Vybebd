@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { computeNormalizedFields } from '../utils/normalizer.js';
 
 const productSchema = new mongoose.Schema({
   name: {
@@ -30,25 +31,9 @@ const productSchema = new mongoose.Schema({
   category: {
     type: String,
     required: true,
-    enum: [
-      // ── Poster Categories (original — DO NOT REMOVE) ──────────────────────
-      'bikes', 'sports-cars', 'vintage-cars', 'muscle-cars', 'vector-cars',
-      'football', 'football-motivational', 'cricket', 'ufc', 'nba', 'f1', 'f1-motivational',
-      'marvel', 'dc', 'movies', 'tv-series', 'music', 'games',
-      'motivational', 'best-selling', 'sports', 'cars',
-      'abstract', 'minimalist', 'nature', 'typography', 'custom', 'anime', 'vintage', 'modern', 'cat-posters', 'hyper-beast', 'other',
-      // ── Home Decor Categories (new) ───────────────────────────────────────
-      'home-decor',
-      'cushion-cover',
-      'throw-pillow',
-      'wall-clock',
-      'photo-frame',
-      'canvas-print',
-      'table-decor',
-      // ── Solar Wobbler Categories (new) ────────────────────────────────────
-      'solar-wobbler',
-      'wobbler',
-    ]
+    trim: true,
+    lowercase: true,
+    index: true,
   },
   // ── Product Type — drives UI rendering in ProductDetail ───────────────────
   // Default: 'poster' → all existing products are unaffected (no migration needed)
@@ -325,5 +310,15 @@ productSchema.index(
     },
   }
 );
+
+productSchema.pre('save', function (next) {
+  const normalized = computeNormalizedFields(this);
+  this.normalizedName = normalized.normalizedName;
+  this.normalizedCategory = normalized.normalizedCategory;
+  this.normalizedTags = normalized.normalizedTags;
+  this.searchKeywords = normalized.searchKeywords;
+  this.groupKey = normalized.groupKey;
+  next();
+});
 
 export default mongoose.model('Product', productSchema);

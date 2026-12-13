@@ -41,6 +41,7 @@ const OrderSuccess = lazy(() => import('./pages/OrderConfirmed'));
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
 const AdminProducts = lazy(() => import('./pages/admin/Products'));
+const AdminCategories = lazy(() => import('./pages/admin/Categories'));
 const AdminUsers = lazy(() => import('./pages/admin/Users'));
 const AdminFeaturedPosters = lazy(() => import('./pages/admin/FeaturedPosters'));
 const AdminHeroItems = lazy(() => import('./pages/admin/HeroItems'));
@@ -207,6 +208,7 @@ function App() {
                       {/* Admin Operations Routes wrapped in AdminLayout */}
                       <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
                       <Route path="/admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
+                      <Route path="/admin/categories" element={<AdminRoute><AdminCategories /></AdminRoute>} />
                       <Route path="/admin/orders" element={<AdminRoute><DeliveryDashboard /></AdminRoute>} />
                       <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
                       <Route path="/admin/featured-posters" element={<AdminRoute><AdminFeaturedPosters /></AdminRoute>} />

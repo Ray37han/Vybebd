@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import Product from '../models/Product.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { invalidateCache } from '../middleware/cache.js';
 import { uploadToCloudinary } from '../config/cloudinary.js';
 import { getProductImageUrls } from '../utils/cloudinaryTransform.js';
 import {
@@ -159,6 +160,9 @@ router.post('/import', bulkUpload.array('images', 50), async (req, res) => {
         });
       }
     }
+
+    await invalidateCache('cache:/api/products*');
+    await invalidateCache('cache:/api/categories*');
 
     const statusCode = results.failed.length === results.total ? 500 : 200;
 
