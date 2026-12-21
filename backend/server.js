@@ -8,6 +8,7 @@ import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import helmet from 'helmet';
 import os from 'os';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -49,6 +50,13 @@ process.env.NODE_ENV = process.env.NODE_ENV || (IS_AZURE ? 'production' : 'devel
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendDistPath = path.join(__dirname, '..', 'frontend', 'dist');
+const frontendIndexPath = path.join(frontendDistPath, 'index.html');
+const hasFrontendBuild = fs.existsSync(frontendIndexPath);
+
+const isDirectEntry = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === __filename;
+const shouldStartServer = (isDirectEntry || process.env.pm_id !== undefined)
+  && process.env.NODE_ENV !== 'test'
+  && process.env.VYBE_DISABLE_AUTO_START !== '1';
 
 const app = express();
 // Trust Azure's reverse proxy so req.ip/secure cookies work correctly
@@ -70,21 +78,28 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" } // Allow cross-origin resources
 }));
 
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/([a-z0-9-]+\.)?vybe\.bd$/,
+  /^https:\/\/([a-z0-9-]+\.)?vybebd\.store$/,
+  /^https:\/\/[a-z0-9-]+\.vercel\.app$/,
+  /^https?:\/\/localhost(:\d+)?$/,
+  /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+  /^https?:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?$/,
+];
+
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  if (typeof origin !== 'string') return false;
+  return ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin));
+};
+
 const corsOptions = {
-  origin: function (origin, callback) {
-    // Allow requests with no origin (Postman, mobile apps)
-    if (!origin) return callback(null, true);
-    // Allow all Vercel deployments (including preview URLs)
-    if (origin.includes('.vercel.app')) return callback(null, true);
-    // Allow production domains
-    if (origin.includes('vybe.bd') || origin.includes('vybebd.store')) return callback(null, true);
-    // Allow localhost for development
-    if (origin.match(/^https?:\/\/localhost:\d+$/)) return callback(null, true);
-    if (origin.match(/^https?:\/\/127\.0\.0\.1:\d+$/)) return callback(null, true);
-    // Allow local network for mobile testing
-    if (origin.match(/^https?:\/\/(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/)) return callback(null, true);
+  origin(origin, callback) {
+    if (isAllowedOrigin(origin)) {
+      return callback(null, true);
+    }
     console.log(`⚠️  Blocked CORS origin: ${origin}`);
-    callback(null, false);
+    return callback(null, false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
@@ -96,15 +111,21 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-// CRITICAL: Handle preflight OPTIONS requests
-app.options('*', cors(corsOptions));
+// Terminate blocked preflight OPTIONS requests before route/auth middleware
+app.options('*', (req, res) => res.sendStatus(403));
 
 // Apply general rate limiting to all routes
 // Socket.IO — mounted on same HTTP server, separate path to avoid CORS conflicts
 const io = new SocketIOServer(httpServer, {
   path: '/socket.io',
   cors: {
-    origin: (origin, cb) => cb(null, true), // mirror main CORS config
+    origin: (origin, cb) => {
+      if (isAllowedOrigin(origin)) {
+        return cb(null, true);
+      }
+      console.log(`⚠️  Blocked Socket.IO CORS origin: ${origin}`);
+      return cb(null, false);
+    },
     credentials: true,
     methods: ['GET', 'POST'],
   },
@@ -200,36 +221,18 @@ app.use((req, res, next) => {
 });
 
 // MongoDB connection with optimization options
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/vybe-store', {
-  maxPoolSize: 10, // Connection pool size
-  serverSelectionTimeoutMS: 5000,
-  socketTimeoutMS: 45000,
-})
-  .then(() => {
-    console.log('✅ MongoDB connected successfully');
-    // Connect to Redis (optional, continues without it if unavailable)
-    connectRedis();
+if (shouldStartServer) {
+  mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/vybe-store', {
+    maxPoolSize: 10, // Connection pool size
+    serverSelectionTimeoutMS: 5000,
+    socketTimeoutMS: 45000,
   })
-  .catch((err) => console.error('❌ MongoDB connection error:', err));
-
-// Root route (development only)
-if (process.env.NODE_ENV !== 'production') {
-  app.get('/', (req, res) => {
-    res.json({ 
-      success: true,
-      message: 'VYBE Backend API',
-      version: '1.0.0',
-      endpoints: {
-        health: '/api/health',
-        auth: '/api/auth',
-        products: '/api/products',
-        cart: '/api/cart',
-        orders: '/api/orders',
-        payment: '/api/payment',
-        admin: '/api/admin'
-      }
-    });
-  });
+    .then(() => {
+      console.log('✅ MongoDB connected successfully');
+      // Connect to Redis (optional, continues without it if unavailable)
+      connectRedis();
+    })
+    .catch((err) => console.error('❌ MongoDB connection error:', err));
 }
 
 // API Routes
@@ -251,15 +254,35 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/pipeline', pipelineRoutes);
 app.use('/api/categories', categoryRoutes);
 
-// Serve frontend in production (Azure App Service)
-if (process.env.NODE_ENV === 'production') {
+// Serve frontend in production only when a frontend build exists
+if (process.env.NODE_ENV === 'production' && hasFrontendBuild) {
   app.use(express.static(frontendDistPath));
   app.get('*', (req, res) => {
     if (req.path.startsWith('/api')) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
-    res.sendFile(path.join(frontendDistPath, 'index.html'));
+    res.sendFile(frontendIndexPath);
   });
+  app.use((req, res) => res.status(404).json({ success: false, message: 'Not found' }));
+} else {
+  app.get('/', (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'VYBE Backend API',
+      status: 'ok',
+      version: '1.0.0',
+      endpoints: {
+        health: '/api/health',
+        auth: '/api/auth',
+        products: '/api/products',
+        cart: '/api/cart',
+        orders: '/api/orders',
+        payment: '/api/payment',
+        admin: '/api/admin'
+      }
+    });
+  });
+  app.use((req, res) => res.status(404).json({ success: false, message: 'Not found' }));
 }
 
 // Error handling middleware
@@ -274,64 +297,79 @@ app.use((err, req, res, next) => {
 
 // Start server with increased timeout for file uploads
 // Bind to 0.0.0.0 to allow external access (global network)
-const server = httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`✅ Server running on port ${PORT}`);
+if (shouldStartServer) {
+  const server = httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`✅ Server running on port ${PORT}`);
 
-  // Warm Redis cache for popular routes after server starts
-  setTimeout(() => {
-    warmCache(`http://localhost:${PORT}/api`).catch(() => {});
-  }, 3000);
-  console.log(`🌍 Accessible on your network at:`);
-  
-  // Get all network interfaces
-  const networkInterfaces = os.networkInterfaces();
-  
-  Object.keys(networkInterfaces).forEach(interfaceName => {
-    networkInterfaces[interfaceName].forEach(iface => {
-      // Skip internal and non-IPv4 addresses
-      if (iface.family === 'IPv4' && !iface.internal) {
-        console.log(`   http://${iface.address}:${PORT}`);
-      }
+    // Warm Redis cache for popular routes after server starts
+    setTimeout(() => {
+      warmCache(`http://localhost:${PORT}/api`).catch(() => {});
+    }, 3000);
+    console.log(`🌍 Accessible on your network at:`);
+    
+    // Get all network interfaces
+    const networkInterfaces = os.networkInterfaces();
+    
+    Object.keys(networkInterfaces).forEach(interfaceName => {
+      networkInterfaces[interfaceName].forEach(iface => {
+        // Skip internal and non-IPv4 addresses
+        if (iface.family === 'IPv4' && !iface.internal) {
+          console.log(`   http://${iface.address}:${PORT}`);
+        }
+      });
+    });
+    
+    console.log(`📱 Local: http://localhost:${PORT}`);
+  });
+
+  // Increase timeout for large file uploads (5 minutes)
+  server.timeout = 300000; // 5 minutes
+  server.keepAliveTimeout = 65000; // Keep alive for 65 seconds
+  server.headersTimeout = 66000; // Headers timeout slightly longer than keep alive
+
+  // Graceful shutdown
+  process.on('SIGTERM', async () => {
+    console.log('👋 SIGTERM signal received: closing HTTP server');
+    server.close(async () => {
+      console.log('🔒 HTTP server closed');
+      
+      // Close database connection
+      await mongoose.connection.close();
+      console.log('🔒 MongoDB connection closed');
+      
+      // Close Redis connection
+      await closeRedis();
+      
+      process.exit(0);
     });
   });
-  
-  console.log(`📱 Local: http://localhost:${PORT}`);
-});
 
-// Increase timeout for large file uploads (5 minutes)
-server.timeout = 300000; // 5 minutes
-server.keepAliveTimeout = 65000; // Keep alive for 65 seconds
-server.headersTimeout = 66000; // Headers timeout slightly longer than keep alive
-
-// Graceful shutdown
-process.on('SIGTERM', async () => {
-  console.log('👋 SIGTERM signal received: closing HTTP server');
-  server.close(async () => {
-    console.log('🔒 HTTP server closed');
-    
-    // Close database connection
-    await mongoose.connection.close();
-    console.log('🔒 MongoDB connection closed');
-    
-    // Close Redis connection
-    await closeRedis();
-    
-    process.exit(0);
+  process.on('SIGINT', async () => {
+    console.log('👋 SIGINT signal received: closing HTTP server');
+    server.close(async () => {
+      console.log('🔒 HTTP server closed');
+      
+      // Close database connection
+      await mongoose.connection.close();
+      console.log('🔒 MongoDB connection closed');
+      
+      // Close Redis connection
+      await closeRedis();
+      
+      process.exit(0);
+    });
   });
-});
+}
 
-process.on('SIGINT', async () => {
-  console.log('👋 SIGINT signal received: closing HTTP server');
-  server.close(async () => {
-    console.log('🔒 HTTP server closed');
-    
-    // Close database connection
-    await mongoose.connection.close();
-    console.log('🔒 MongoDB connection closed');
-    
-    // Close Redis connection
-    await closeRedis();
-    
-    process.exit(0);
-  });
-});
+export {
+  app,
+  httpServer,
+  io,
+  isAllowedOrigin,
+  corsOptions,
+  frontendDistPath,
+  frontendIndexPath,
+  hasFrontendBuild,
+};
+
+export default app;
