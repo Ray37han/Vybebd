@@ -16,4 +16,4 @@ Disallow: /account
 Crawl-delay: 1
 
 # Sitemap (served dynamically from backend via Vercel rewrite)
-Sitemap: https://vybebd.store/sitemap.xml
+Sitemap: https://vybe.bd/sitemap.xml

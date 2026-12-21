@@ -1,7 +1,7 @@
 /**
  * metaCapi.js — Meta Conversions API (CAPI) v20.0 service
  *
- * Handles server-side event firing for vybebd.store.
+ * Handles server-side event firing for vybe.bd.
  * Tokens NEVER leave the backend. All PII is SHA-256 hashed before sending.
  * Outbound requests use an AbortController 4000 ms timeout and non-fatal
  * try/catch handling so Meta latency/errors never delay checkout responses.
@@ -134,7 +134,7 @@ export async function sendCapiPurchase(order, options = {}) {
     event_name: 'Purchase',
     event_time: Math.floor(Date.now() / 1000),
     action_source: 'website',
-    event_source_url: order.pageUrl || 'https://vybebd.store/checkout',
+    event_source_url: order.pageUrl || 'https://vybe.bd/checkout',
     event_id: `purchase_${order.orderId}`,
     user_data: buildUserData(order, clientIp, userAgent, browser),
     custom_data: customData,
@@ -149,7 +149,7 @@ export async function sendCapiEvent(eventName, eventData = {}) {
     event_name: eventName,
     event_time: Math.floor(Date.now() / 1000),
     action_source: eventData.actionSource || 'website',
-    event_source_url: eventData.eventSourceUrl || 'https://vybebd.store',
+    event_source_url: eventData.eventSourceUrl || 'https://vybe.bd',
     user_data: eventData.userData || {},
     custom_data: eventData.customData || {},
   };

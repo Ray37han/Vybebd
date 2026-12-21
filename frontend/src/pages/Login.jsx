@@ -177,7 +177,7 @@ export default function Login() {
                       required
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="collector@vybebd.store"
+                      placeholder="collector@vybe.bd"
                       autoComplete="email"
                     />
                     <Input

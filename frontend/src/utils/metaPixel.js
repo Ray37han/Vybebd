@@ -1,5 +1,5 @@
 /**
- * metaPixel.js — Unified Meta Pixel (client) + CAPI relay for vybebd.store
+ * metaPixel.js — Unified Meta Pixel (client) + CAPI relay for vybe.bd
  *
  * Features:
  *  - Immediate lightweight fbq stub queue so early events never drop

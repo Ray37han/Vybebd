@@ -2,7 +2,7 @@ import express from 'express';
 import Product from '../models/Product.js';
 
 const router = express.Router();
-const SITE_URL = 'https://vybebd.store';
+const SITE_URL = 'https://vybe.bd';
 
 function escapeHtml(str) {
   if (!str) return '';

@@ -77,7 +77,7 @@ const corsOptions = {
     // Allow all Vercel deployments (including preview URLs)
     if (origin.includes('.vercel.app')) return callback(null, true);
     // Allow production domains
-    if (origin.includes('vybebd.store')) return callback(null, true);
+    if (origin.includes('vybe.bd') || origin.includes('vybebd.store')) return callback(null, true);
     // Allow localhost for development
     if (origin.match(/^https?:\/\/localhost:\d+$/)) return callback(null, true);
     if (origin.match(/^https?:\/\/127\.0\.0\.1:\d+$/)) return callback(null, true);

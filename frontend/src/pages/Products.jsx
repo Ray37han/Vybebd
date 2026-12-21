@@ -333,15 +333,15 @@ export default function Products() {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://vybebd.store' },
-        { '@type': 'ListItem', position: 2, name: 'Catalog', item: 'https://vybebd.store/products' },
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://vybe.bd' },
+        { '@type': 'ListItem', position: 2, name: 'Catalog', item: 'https://vybe.bd/products' },
         ...(activeCategory
           ? [
               {
                 '@type': 'ListItem',
                 position: 3,
                 name: categoryLabel,
-                item: `https://vybebd.store/products?category=${activeCategory}`,
+                item: `https://vybe.bd/products?category=${activeCategory}`,
               },
             ]
           : []),
@@ -353,14 +353,14 @@ export default function Products() {
       '@type': 'CollectionPage',
       name: seoInfo.title,
       description: seoInfo.description,
-      url: `https://vybebd.store${canonicalPath}`,
+      url: `https://vybe.bd${canonicalPath}`,
       mainEntity: {
         '@type': 'ItemList',
         numberOfItems: products.length,
         itemListElement: products.slice(0, 12).map((p, i) => ({
           '@type': 'ListItem',
           position: i + 1,
-          url: `https://vybebd.store/products/${p._id}`,
+          url: `https://vybe.bd/products/${p._id}`,
           name: p.name,
         })),
       },

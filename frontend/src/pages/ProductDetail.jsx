@@ -246,7 +246,7 @@ export default function ProductDetail() {
     ? `${product.name} | Solar Wobbler Bangladesh | VYBE`
     : `${product.name} — Framed Wall Art Poster in Bangladesh | VYBE`;
   const seoDesc = isWobbler
-    ? `Buy ${product.name} in Bangladesh. Solar-powered kinetic wobbler — zero batteries. Fast 64-district delivery at vybebd.store.`
+    ? `Buy ${product.name} in Bangladesh. Solar-powered kinetic wobbler — zero batteries. Fast 64-district delivery at vybe.bd.`
     : `Buy ${product.name} 300 GSM archival poster in Bangladesh. ${(product.description || '').slice(0, 130)} Nationwide COD, bKash & Nagad.`;
 
   const productSchema = {
@@ -259,7 +259,7 @@ export default function ProductDetail() {
     brand: { '@type': 'Brand', name: 'VYBE' },
     offers: {
       '@type': 'Offer',
-      url: `https://vybebd.store/products/${product._id}`,
+      url: `https://vybe.bd/products/${product._id}`,
       priceCurrency: 'BDT',
       price: currentPrice || product.basePrice,
       itemCondition: 'https://schema.org/NewCondition',
@@ -288,18 +288,18 @@ export default function ProductDetail() {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://vybebd.store' },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://vybe.bd' },
       {
         '@type': 'ListItem',
         position: 2,
         name: getCategoryLabel(product.category),
-        item: `https://vybebd.store/products${product.category ? `?category=${product.category}` : ''}`,
+        item: `https://vybe.bd/products${product.category ? `?category=${product.category}` : ''}`,
       },
       {
         '@type': 'ListItem',
         position: 3,
         name: product.name,
-        item: `https://vybebd.store/products/${product._id}`,
+        item: `https://vybe.bd/products/${product._id}`,
       },
     ],
   };

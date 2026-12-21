@@ -114,7 +114,7 @@ function InvoiceSheet({ order }) {
       <header className="mb-6 flex items-start justify-between gap-4 border-b border-slate-300 pb-4">
         <div>
           <p className="text-xl font-bold tracking-tight">VYBE Delivery Invoice</p>
-          <p className="text-xs text-slate-500">vybebd.store · Bangladesh</p>
+          <p className="text-xs text-slate-500">vybe.bd · Bangladesh</p>
         </div>
         <div className="text-right">
           <p className="text-xs uppercase text-slate-500">Order ID</p>

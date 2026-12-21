@@ -156,7 +156,7 @@ export default function Footer() {
 
         {/* Bottom Copyright Bar */}
         <div className="px-6 md:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono text-ink-muted">
-          <span>© {year} VYBE BANGLADESH · VYBEBD.STORE</span>
+          <span>© {year} VYBE BANGLADESH · VYBE.BD</span>
           <span>ALL PRINTS ARCHIVAL 300 GSM MATTE · BDT</span>
         </div>
       </div>

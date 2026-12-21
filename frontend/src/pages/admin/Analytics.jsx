@@ -24,7 +24,7 @@ const FALLBACK_API_URL = 'https://vybe-backend-93eu.onrender.com/api';
 function resolveApiBase() {
   if (import.meta.env.PROD) return FALLBACK_API_URL;
   const envUrl = (import.meta.env.VITE_API_URL || '').trim();
-  if (!envUrl || envUrl.startsWith('/') || envUrl.includes('vybebd.store')) return FALLBACK_API_URL;
+  if (!envUrl || envUrl.startsWith('/') || envUrl.includes('vybebd.store') || envUrl.includes('vybe.bd')) return FALLBACK_API_URL;
   return envUrl;
 }
 

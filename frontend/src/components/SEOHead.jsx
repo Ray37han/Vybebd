@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 
-const SITE_URL = 'https://vybebd.store';
+const SITE_URL = 'https://vybe.bd';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
 
 export default function SEOHead({
@@ -14,7 +14,7 @@ export default function SEOHead({
   jsonLd = [],
   preloadImage,
 }) {
-  const fullTitle = title || 'VYBE — Archival Wall Art, Custom Posters & Kinetic Decor Bangladesh | vybebd.store';
+  const fullTitle = title || 'VYBE — Archival Wall Art, Custom Posters & Kinetic Decor Bangladesh | vybe.bd';
   const fullDesc =
     description ||
     'Shop 300 GSM archival posters, custom framed prints & Solar Wobbler kinetic decor in Bangladesh. Fast 64-district delivery via COD, bKash & Nagad.';

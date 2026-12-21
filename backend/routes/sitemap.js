@@ -5,7 +5,7 @@ import { getProductImageUrls } from '../utils/cloudinaryTransform.js';
 
 const router = express.Router();
 
-const SITE_URL = 'https://vybebd.store';
+const SITE_URL = 'https://vybe.bd';
 
 const CATEGORIES = [
   'anime', 'marvel', 'dc', 'football', 'football-motivational',

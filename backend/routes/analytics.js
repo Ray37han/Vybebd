@@ -68,7 +68,7 @@ function forwardMetaCapi(req, { eventName, eventId, eventSourceUrl, fbp, fbc, cu
 
   sendCapiEvent(eventName, {
     eventId: eventId || undefined,
-    eventSourceUrl: eventSourceUrl || 'https://vybebd.store',
+    eventSourceUrl: eventSourceUrl || 'https://vybe.bd',
     userData: {
       client_ip_address: clientIp,
       client_user_agent: userAgent,

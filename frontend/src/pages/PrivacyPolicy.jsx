@@ -4,7 +4,7 @@ export default function PrivacyPolicy() {
   return (
     <>
       <SEOHead
-        title="Privacy Policy | VYBE — vybebd.store"
+        title="Privacy Policy | VYBE — vybe.bd"
         description="How VYBE Bangladesh collects, uses, and protects your order and account information."
         canonicalPath="/privacy-policy"
       />
@@ -23,7 +23,7 @@ export default function PrivacyPolicy() {
 
           <div className="p-6 sm:p-12 max-w-3xl space-y-6 text-ink-secondary leading-relaxed">
             <p>
-              Welcome to VYBE (<strong>vybebd.store</strong>). This policy outlines how we collect,
+              Welcome to VYBE (<strong>vybe.bd</strong>). This policy outlines how we collect,
               process, and safeguard information when you browse our catalog or place an order across
               Bangladesh.
             </p>

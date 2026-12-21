@@ -4,8 +4,8 @@ export default function TermsOfService() {
   return (
     <>
       <SEOHead
-        title="Terms of Service | VYBE — vybebd.store"
-        description="Terms and conditions governing orders, custom prints, and nationwide delivery at vybebd.store."
+        title="Terms of Service | VYBE — vybe.bd"
+        description="Terms and conditions governing orders, custom prints, and nationwide delivery at vybe.bd."
         canonicalPath="/terms-of-service"
       />
 
@@ -23,7 +23,7 @@ export default function TermsOfService() {
 
           <div className="p-6 sm:p-12 max-w-3xl space-y-6 text-ink-secondary leading-relaxed">
             <p>
-              By accessing or placing an order on <strong>vybebd.store</strong>, you agree to the
+              By accessing or placing an order on <strong>vybe.bd</strong>, you agree to the
               operational terms below.
             </p>
             <section className="space-y-2">

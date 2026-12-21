@@ -16,8 +16,8 @@ const ORG_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
   name: 'VYBE',
-  url: 'https://vybebd.store',
-  logo: 'https://vybebd.store/vybe-logo.svg',
+  url: 'https://vybe.bd',
+  logo: 'https://vybe.bd/vybe-logo.svg',
   description:
     'Archival 300 GSM wall art posters, custom framed prints & Solar Wobbler kinetic decor in Bangladesh.',
   sameAs: [
@@ -35,12 +35,12 @@ const WEBSITE_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: 'VYBE',
-  url: 'https://vybebd.store',
+  url: 'https://vybe.bd',
   potentialAction: {
     '@type': 'SearchAction',
     target: {
       '@type': 'EntryPoint',
-      urlTemplate: 'https://vybebd.store/products?search={search_term_string}',
+      urlTemplate: 'https://vybe.bd/products?search={search_term_string}',
     },
     'query-input': 'required name=search_term_string',
   },
@@ -50,9 +50,9 @@ export default function Home() {
   return (
     <>
       <SEOHead
-        title="VYBE — Archival Wall Art, Custom Posters & Kinetic Decor Bangladesh | vybebd.store"
+        title="VYBE — Archival Wall Art, Custom Posters & Kinetic Decor Bangladesh | vybe.bd"
         description="Shop 300 GSM archival wall art posters, custom framed prints & Solar Wobbler kinetic decor in Bangladesh. Fast 64-district delivery via COD, bKash & Nagad."
-        keywords="posters bangladesh, wall art bd, home decor dhaka, solar wobbler, anime posters, football posters, f1 posters, cat posters, hyper beast, vybebd"
+        keywords="posters bangladesh, wall art bd, home decor dhaka, solar wobbler, anime posters, football posters, f1 posters, cat posters, hyper beast, vybe.bd, vybebd"
         canonicalPath="/"
         preloadImage={roomAnimeImg}
         jsonLd={[ORG_SCHEMA, WEBSITE_SCHEMA]}
