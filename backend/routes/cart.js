@@ -13,7 +13,7 @@ router.use(protect);
 router.get('/', async (req, res) => {
   try {
     const user = await User.findById(req.user._id)
-      .populate('cart.product', 'name images basePrice sizes');
+      .populate('cart.product', 'name images basePrice sizes productType');
 
     res.json({
       success: true,
@@ -85,7 +85,7 @@ router.post('/', async (req, res) => {
     }
 
     await user.save();
-    await user.populate('cart.product', 'name images basePrice sizes');
+    await user.populate('cart.product', 'name images basePrice sizes productType');
 
     res.json({
       success: true,

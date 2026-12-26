@@ -13,6 +13,7 @@
  */
 
 import { getAttribution } from './attribution';
+import { getCartItemUnitPrice } from './pricing';
 import { API_BASE_URL } from '../config/api';
 
 /* ─── Config ──────────────────────────────────────────────────────────────── */
@@ -272,7 +273,7 @@ export function formatCartPayload(items = [], total = 0) {
     contents: items.map((i) => ({
       id: String(i.product?._id || i.product?.id || ''),
       quantity: Number(i.quantity || 1),
-      item_price: Number(i.product?.price || i.product?.basePrice || 0),
+      item_price: getCartItemUnitPrice(i),
     })),
   };
 }

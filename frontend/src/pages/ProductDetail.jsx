@@ -27,6 +27,7 @@ import RegistrationCrosshair from '../components/ui/RegistrationCrosshair';
 import toast from 'react-hot-toast';
 import { trackViewContent, trackAddToCart as pixelTrackAddToCart } from '../utils/metaPixel';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import { getVariantInfo } from '../utils/pricing';
 import { getCategoryLabel } from '../constants/categories';
 
 const PRODUCT_UI_CONFIG = {
@@ -126,28 +127,13 @@ export default function ProductDetail() {
   const isHomeDecor = product.productType === 'home-decor' || isWobbler;
 
   const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0;
-  const premiumMarkup = { A5: 100, A4: 150, A3: 200 };
-
-  const currentStdVariant = hasSizes
-    ? product.sizes.find((s) => s.name === selectedSize && (s.tier || 'Standard') === 'Standard')
-    : null;
-  const currentPremVariant = hasSizes
-    ? product.sizes.find((s) => s.name === selectedSize && s.tier === 'Premium')
-    : null;
-  const currentVariant =
-    selectedTier === 'Premium'
-      ? currentPremVariant ||
-        (currentStdVariant
-          ? {
-              ...currentStdVariant,
-              price: currentStdVariant.price + (premiumMarkup[selectedSize] || 100),
-            }
-          : null)
-      : currentStdVariant;
-
-  const currentPrice = Number(currentVariant?.price || product.basePrice || 0);
+  const { price: currentPrice, originalPrice: rawOriginalPrice } = getVariantInfo(
+    product,
+    selectedSize,
+    selectedTier
+  );
   const currentOriginalPrice = Number(
-    currentVariant?.originalPrice || product.originalPrice || Math.round(currentPrice / 0.75)
+    rawOriginalPrice || Math.round(currentPrice / 0.75)
   );
   const discountPct =
     currentOriginalPrice > currentPrice && currentPrice > 0
@@ -195,6 +181,7 @@ export default function ProductDetail() {
       quantity,
       size: selectedSize || 'Standard',
       tier: selectedTier,
+      unitPrice: currentPrice,
       frame: selectedFrame || 'No Frame',
       _id: Date.now().toString(),
     });
@@ -234,6 +221,7 @@ export default function ProductDetail() {
       price: String(currentPrice),
       qty: String(quantity),
       size: selectedSize || 'Standard',
+      tier: selectedTier,
       frame: selectedFrame || 'No Frame',
     });
 
@@ -579,14 +567,7 @@ export default function ProductDetail() {
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {uniqueSizes.map((sz) => {
-                      const std = product.sizes.find(
-                        (s) => s.name === sz && (s.tier || 'Standard') === 'Standard'
-                      );
-                      const prem = product.sizes.find((s) => s.name === sz && s.tier === 'Premium');
-                      const price =
-                        selectedTier === 'Premium'
-                          ? prem?.price || (std ? std.price + (premiumMarkup[sz] || 100) : 0)
-                          : std?.price || 0;
+                      const price = getVariantInfo(product, sz, selectedTier).price;
                       const active = selectedSize === sz;
 
                       return (

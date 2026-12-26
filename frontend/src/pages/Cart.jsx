@@ -8,6 +8,7 @@ import SEOHead from '../components/SEOHead';
 import Button from '../components/ui/Button';
 import ProtectedImage from '../components/ProtectedImage';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import { getCartItemUnitPrice, calculateCartTotals } from '../utils/pricing';
 import toast from 'react-hot-toast';
 
 export default function Cart() {
@@ -16,47 +17,14 @@ export default function Cart() {
   const { isAuthenticated } = useAuthStore();
   const { trackEvent } = useAnalytics();
 
-  const validItems = items.filter(
-    (item) =>
-      item?.product &&
-      ((item.product.sizes && Array.isArray(item.product.sizes)) || item.product.basePrice != null)
-  );
-
-  const getVariantForCartItem = (item) => {
-    const tier = item.tier || 'Standard';
-    const sizes = item.product?.sizes || [];
-    return (
-      sizes.find((s) => s.name === item.size && (s.tier || 'Standard') === tier) ||
-      sizes.find((s) => s.name === item.size && !s.tier) ||
-      null
-    );
-  };
-
-  const getItemPrice = (item) => {
-    const hasSizes = item.product?.sizes?.length > 0;
-    if (!hasSizes) return item.product?.basePrice || 0;
-    const variant = getVariantForCartItem(item);
-    return variant?.price || item.product?.basePrice || 0;
-  };
-
-  const { subtotal, totalItems, bundleDiscountPercent, bundleDiscountAmount, total } = useMemo(() => {
-    const sub = validItems.reduce((sum, item) => sum + getItemPrice(item) * (item.quantity || 1), 0);
-    const count = validItems.reduce((sum, item) => sum + (item.quantity || 1), 0);
-
-    let discountPercent = 0;
-    if (count >= 10) discountPercent = 15;
-    else if (count >= 5) discountPercent = 10;
-    else if (count >= 2) discountPercent = 5;
-
-    const discountAmount = (sub * discountPercent) / 100;
-    return {
-      subtotal: sub,
-      totalItems: count,
-      bundleDiscountPercent: discountPercent,
-      bundleDiscountAmount: discountAmount,
-      total: sub - discountAmount,
-    };
-  }, [validItems]);
+  const {
+    validItems,
+    subtotal,
+    totalItems,
+    bundleDiscountPercent,
+    bundleDiscountAmount,
+    total,
+  } = useMemo(() => calculateCartTotals(items), [items]);
 
   const handleRemove = async (itemId) => {
     const removedItem = items.find((i) => i._id === itemId);
@@ -97,7 +65,11 @@ export default function Cart() {
       qty: '1',
       fromCart: '1',
       ...(validItems.length === 1 && validItems[0].product?._id
-        ? { productId: validItems[0].product._id }
+        ? {
+            productId: validItems[0].product._id,
+            size: validItems[0].size || 'Standard',
+            tier: validItems[0].tier || 'Standard',
+          }
         : {}),
     });
     navigate(`/quick-checkout?${qs.toString()}`);
@@ -143,7 +115,7 @@ export default function Cart() {
             <div className="grid grid-cols-1 lg:grid-cols-12">
               <div className="lg:col-span-8 divide-y divide-subtle border-b lg:border-b-0 lg:border-r border-subtle">
                 {validItems.map((item) => {
-                  const unitPrice = getItemPrice(item);
+                  const unitPrice = getCartItemUnitPrice(item);
                   const rawImg =
                     item.customization?.uploadedImageUrl ||
                     item.product?.images?.[0]?.urls?.thumbnail ||

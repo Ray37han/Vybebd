@@ -11,7 +11,7 @@ const router = express.Router();
 router.get('/', cacheMiddleware(120), async (req, res) => {
   try {
     const posters = await FeaturedPoster.find({ isActive: true })
-      .populate('productId', 'name basePrice originalPrice images rating')
+      .populate('productId', 'name basePrice originalPrice images rating sizes productType category')
       .sort({ order: 1 })
       .select('-__v')
       .lean();
@@ -29,7 +29,7 @@ router.get('/', cacheMiddleware(120), async (req, res) => {
 router.get('/admin/all', protect, authorize('admin'), async (req, res) => {
   try {
     const posters = await FeaturedPoster.find()
-      .populate('productId', 'name basePrice originalPrice images rating')
+      .populate('productId', 'name basePrice originalPrice images rating sizes productType category')
       .sort({ order: 1 })
       .select('-__v')
       .lean();

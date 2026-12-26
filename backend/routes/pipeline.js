@@ -269,10 +269,23 @@ router.post('/create', orderRateLimiter, createOrderValidators, async (req, res)
       .toFixed(2);
     const fallbackSubtotal = +(qty * prc).toFixed(2);
     const selectedSubtotal = subtotal > 0 ? subtotal : fallbackSubtotal;
-    const deliveryCharge = Number.isFinite(Number(deliveryChargeInput))
+
+    const totalQty =
+      normalizedProducts.reduce((sum, item) => sum + Number(item.quantity || 1), 0) || qty;
+    const discountPct =
+      totalQty >= 10 ? 15 : totalQty >= 5 ? 10 : totalQty >= 2 ? 5 : 0;
+    const bundleDiscount = Math.round((selectedSubtotal * discountPct) / 100);
+    const netSubtotal = Math.max(0, +(selectedSubtotal - bundleDiscount).toFixed(2));
+
+    const hasExplicitDelivery =
+      deliveryChargeInput !== undefined &&
+      deliveryChargeInput !== '' &&
+      Number.isFinite(Number(deliveryChargeInput)) &&
+      Number(deliveryChargeInput) >= 0;
+    const deliveryCharge = hasExplicitDelivery
       ? Number(deliveryChargeInput)
-      : 0;
-    const total = +(selectedSubtotal + deliveryCharge).toFixed(2);
+      : (district === 'Dhaka' ? 100 : 140);
+    const total = +(netSubtotal + deliveryCharge).toFixed(2);
 
     /* 2. Check per-IP hourly limit in DB (secondary check) */
     const ip        = getClientIP(req);

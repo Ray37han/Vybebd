@@ -24,6 +24,7 @@ import Button from '../components/ui/Button';
 import RegistrationCrosshair from '../components/ui/RegistrationCrosshair';
 import toast from 'react-hot-toast';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import { getDefaultQuickAddVariant } from '../utils/pricing';
 
 const SORT_OPTIONS = [
   { value: 'mixed', label: 'Curated Mix' },
@@ -271,12 +272,12 @@ export default function Products() {
   };
 
   const handleQuickAdd = (product, sourceEl) => {
-    const firstSize = product.sizes?.[0]?.name || 'A4';
-    const firstTier = product.sizes?.[0]?.tier || 'Standard';
+    const { size: firstSize, tier: firstTier, unitPrice } = getDefaultQuickAddVariant(product);
     addItem({
       product,
       size: firstSize,
       tier: firstTier,
+      unitPrice,
       frame: 'No Frame',
       quantity: 1,
     });

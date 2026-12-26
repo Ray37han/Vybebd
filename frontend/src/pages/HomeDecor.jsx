@@ -7,6 +7,7 @@ import { PosterSkeletonCard } from '../components/ui/Skeleton';
 import CompleteYourSpace from '../components/CompleteYourSpace';
 import RegistrationCrosshair from '../components/ui/RegistrationCrosshair';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import { getDefaultQuickAddVariant } from '../utils/pricing';
 import toast from 'react-hot-toast';
 
 const SUB_CATEGORIES = [
@@ -53,11 +54,12 @@ export default function HomeDecor() {
   }, [activeCategory]);
 
   const handleQuickAdd = (product, sourceEl) => {
-    const firstSize = product.sizes?.[0]?.name || 'Standard';
+    const { size: firstSize, tier: firstTier, unitPrice } = getDefaultQuickAddVariant(product);
     addItem({
       product,
       size: firstSize,
-      tier: 'Standard',
+      tier: firstTier,
+      unitPrice,
       frame: 'No Frame',
       quantity: 1,
     });
@@ -66,7 +68,7 @@ export default function HomeDecor() {
       'thumbnail'
     );
     flyToCart(sourceEl, thumb);
-    toast.success(`${product.name} added to bag`);
+    toast.success(`${product.name} (${firstSize}) added to bag`);
   };
 
   return (

@@ -9,6 +9,11 @@ import { LuLock, LuTruck, LuSmartphone, LuBanknote, LuArrowRight } from 'react-i
 import { useAuthStore, useCartStore } from '../store';
 import { trackInitiateCheckout, getMetaBrowserContext } from '../utils/metaPixel';
 import { getAttribution } from '../utils/attribution';
+import {
+  getCartItemUnitPrice,
+  calculateCartTotals,
+  getBundleDiscountPercent,
+} from '../utils/pricing';
 import { API_BASE_URL } from '../config/api';
 import SEOHead from '../components/SEOHead';
 import Input from '../components/ui/Input';
@@ -52,6 +57,7 @@ export default function QuickCheckout() {
   const urlPrice = parseFloat(params.get('price') || '0');
   const urlQty = parseInt(params.get('qty') || '1', 10);
   const urlSize = params.get('size') || '';
+  const urlTier = params.get('tier') || 'Standard';
   const urlFrame = params.get('frame') || '';
   const urlIsCustom = params.get('isCustom') === '1';
   const urlPublicId = params.get('publicId') || '';
@@ -79,18 +85,31 @@ export default function QuickCheckout() {
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
 
+  const usingLiveCart = fromCart && Array.isArray(cartItems) && cartItems.length > 0;
+  const cartSummary = usingLiveCart ? calculateCartTotals(cartItems) : null;
+
   const qty = parseInt(form.quantity, 10) || 1;
-  const baseSubtotal = (parseFloat(form.price) || 0) * qty;
+  const baseSubtotal = usingLiveCart
+    ? cartSummary.subtotal
+    : (parseFloat(form.price) || 0) * qty;
 
-  let bundleDiscountPercent = 0;
-  if (!fromCart) {
-    if (qty >= 10) bundleDiscountPercent = 15;
-    else if (qty >= 5) bundleDiscountPercent = 10;
-    else if (qty >= 2) bundleDiscountPercent = 5;
-  }
+  const bundleDiscountPercent = usingLiveCart
+    ? cartSummary.bundleDiscountPercent
+    : getBundleDiscountPercent(qty);
 
-  const discountAmount = (baseSubtotal * bundleDiscountPercent) / 100;
-  const discountedSubtotal = baseSubtotal - discountAmount;
+  const discountAmount = usingLiveCart
+    ? cartSummary.bundleDiscountAmount
+    : Math.round((baseSubtotal * bundleDiscountPercent) / 100);
+  const discountedSubtotal = usingLiveCart
+    ? cartSummary.total
+    : Math.max(0, baseSubtotal - discountAmount);
+
+  useEffect(() => {
+    if (usingLiveCart && cartSummary) {
+      const nextPrice = String(Math.round(cartSummary.total));
+      setForm((prev) => (prev.price === nextPrice ? prev : { ...prev, price: nextPrice }));
+    }
+  }, [usingLiveCart, cartSummary?.total]);
 
   let shippingCost = 0;
   if (form.district) {
@@ -149,13 +168,9 @@ export default function QuickCheckout() {
 
     try {
       const orderProducts =
-        fromCart && cartItems?.length > 0
-          ? cartItems.map((item) => {
-              const variant =
-                item.product?.sizes?.find(
-                  (s) => s.name === item.size && (s.tier || 'Standard') === (item.tier || 'Standard')
-                ) || item.product?.sizes?.find((s) => s.name === item.size && !s.tier);
-              const price = variant?.price || item.product?.basePrice || 0;
+        usingLiveCart
+          ? cartSummary.validItems.map((item) => {
+              const price = getCartItemUnitPrice(item);
               const customUrl = item.customization?.uploadedImageUrl || '';
               const isCustomItem = Boolean(
                 item.customization ||
@@ -176,7 +191,7 @@ export default function QuickCheckout() {
                 price: parseFloat(price),
                 image_url: imgUrl,
                 size: item.size || '',
-                tier: item.tier || '',
+                tier: item.tier || 'Standard',
                 frame: item.frame || '',
                 frameColor: item.customization?.frameColor || item.frame || '',
                 isCustom: isCustomItem,
@@ -195,6 +210,7 @@ export default function QuickCheckout() {
                 price: parseFloat(form.price),
                 image_url: form.productImageUrl?.trim() || '',
                 size: urlSize,
+                tier: urlTier,
                 frame: urlFrame,
                 frameColor: urlFrame,
                 isCustom: urlIsCustom,
@@ -217,6 +233,7 @@ export default function QuickCheckout() {
         productImageUrl: form.productImageUrl?.trim() || '',
         price: parseFloat(form.price),
         quantity: parseInt(form.quantity, 10),
+        deliveryCharge: shippingCost,
         isCustomOrder: urlIsCustom || orderProducts.some((p) => p.isCustom),
         products: orderProducts,
         paymentMethod: form.paymentMethod,

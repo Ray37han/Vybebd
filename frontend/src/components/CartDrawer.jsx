@@ -3,20 +3,10 @@ import { LuMinus, LuPlus, LuTrash2, LuArrowRight, LuShoppingBag, LuSparkles } fr
 import Drawer from './ui/Drawer';
 import Button from './ui/Button';
 import ProtectedImage from './ProtectedImage';
-import { useCartStore } from '../store';
+import { useCartStore, useAuthStore } from '../store';
+import { cartAPI } from '../api';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
-
-function getItemUnitPrice(item) {
-  const sizes = item?.product?.sizes;
-  if (Array.isArray(sizes) && sizes.length > 0) {
-    const tier = item.tier || 'Standard';
-    const match =
-      sizes.find((s) => s.name === item.size && (s.tier || 'Standard') === tier) ||
-      sizes.find((s) => s.name === item.size && !s.tier);
-    if (match?.price) return Number(match.price);
-  }
-  return Number(item?.product?.basePrice || 0);
-}
+import { getCartItemUnitPrice, calculateCartTotals } from '../utils/pricing';
 
 function getBundleTier(count) {
   if (count >= 10) return { discountPct: 15, label: 'Gallery Collector (10+)', nextTarget: null, nextPct: null };
@@ -27,29 +17,57 @@ function getBundleTier(count) {
 
 export default function CartDrawer({ open, onClose }) {
   const navigate = useNavigate();
-  const { items, updateQuantity, removeItem, getTotal, getItemCount } = useCartStore();
+  const { items, updateQuantity, removeItem } = useCartStore();
+  const { isAuthenticated } = useAuthStore();
 
-  const itemCount = getItemCount();
-  const subtotal = getTotal();
+  const {
+    validItems,
+    totalItems: itemCount,
+    subtotal,
+    bundleDiscountAmount: bundleDiscount,
+    total: netSubtotal,
+  } = calculateCartTotals(items);
   const tier = getBundleTier(itemCount);
-  const bundleDiscount = Math.round((subtotal * tier.discountPct) / 100);
-  const netSubtotal = subtotal - bundleDiscount;
   const progressPct = Math.min(100, Math.round((itemCount / 10) * 100));
+
+  const handleRemove = (itemId) => {
+    if (isAuthenticated) {
+      cartAPI.remove(itemId).catch(() => {});
+    }
+    removeItem(itemId);
+  };
+
+  const handleQuantityChange = (item, newQty) => {
+    if (newQty <= 0) {
+      handleRemove(item._id);
+      return;
+    }
+    updateQuantity(item._id, newQty);
+    if (isAuthenticated) {
+      cartAPI.update(item._id, { quantity: newQty }).catch(() => {});
+    }
+  };
 
   const goToCheckout = () => {
     const productLabel =
-      items.length === 1
-        ? `${items[0].product?.name} – ${items[0].size || 'Standard'}${
-            items[0].tier && items[0].tier !== 'Standard' ? ` (${items[0].tier})` : ''
+      validItems.length === 1
+        ? `${validItems[0].product?.name} – ${validItems[0].size || 'Standard'}${
+            validItems[0].tier && validItems[0].tier !== 'Standard' ? ` (${validItems[0].tier})` : ''
           }`
-        : `${items.length} items`;
+        : `${validItems.length} items`;
 
     const qs = new URLSearchParams({
       name: productLabel,
       price: String(Math.round(netSubtotal)),
       qty: '1',
       fromCart: '1',
-      ...(items.length === 1 && items[0].product?._id ? { productId: items[0].product._id } : {}),
+      ...(validItems.length === 1 && validItems[0].product?._id
+        ? {
+            productId: validItems[0].product._id,
+            size: validItems[0].size || 'Standard',
+            tier: validItems[0].tier || 'Standard',
+          }
+        : {}),
     });
 
     onClose?.();
@@ -150,8 +168,8 @@ export default function CartDrawer({ open, onClose }) {
         </div>
       ) : (
         <div className="divide-y divide-subtle border-y border-subtle">
-          {items.map((item) => {
-            const unitPrice = getItemUnitPrice(item);
+          {validItems.map((item) => {
+            const unitPrice = getCartItemUnitPrice(item);
             const rawImg =
               item.customization?.uploadedImageUrl ||
               item.product?.images?.[0]?.urls?.thumbnail ||
@@ -182,7 +200,7 @@ export default function CartDrawer({ open, onClose }) {
                       </Link>
                       <button
                         type="button"
-                        onClick={() => removeItem(item._id)}
+                        onClick={() => handleRemove(item._id)}
                         aria-label={`Remove ${item.product?.name}`}
                         className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-ink-muted hover:text-status-danger cursor-pointer"
                       >
@@ -198,11 +216,7 @@ export default function CartDrawer({ open, onClose }) {
                     <div className="inline-flex items-center border border-subtle bg-canvas">
                       <button
                         type="button"
-                        onClick={() =>
-                          item.quantity > 1
-                            ? updateQuantity(item._id, item.quantity - 1)
-                            : removeItem(item._id)
-                        }
+                        onClick={() => handleQuantityChange(item, item.quantity - 1)}
                         aria-label="Decrease quantity"
                         className="w-9 h-9 inline-flex items-center justify-center text-ink hover:bg-surface cursor-pointer"
                       >
@@ -213,7 +227,7 @@ export default function CartDrawer({ open, onClose }) {
                       </span>
                       <button
                         type="button"
-                        onClick={() => updateQuantity(item._id, item.quantity + 1)}
+                        onClick={() => handleQuantityChange(item, item.quantity + 1)}
                         aria-label="Increase quantity"
                         className="w-9 h-9 inline-flex items-center justify-center text-ink hover:bg-surface cursor-pointer"
                       >

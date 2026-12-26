@@ -9,6 +9,7 @@ import Modal from './ui/Modal';
 import Button from './ui/Button';
 import ProtectedImage from './ProtectedImage';
 import { optimizeCloudinaryUrl } from '../utils/optimizeImage';
+import { getDefaultQuickAddVariant } from '../utils/pricing';
 import toast from 'react-hot-toast';
 
 export default function FeaturedProducts() {
@@ -100,12 +101,12 @@ export default function FeaturedProducts() {
   }, [displayProducts, activeCategory]);
 
   const handleQuickAdd = (product, sourceEl) => {
-    const firstSize = product.sizes?.[0]?.name || 'A4';
-    const firstTier = product.sizes?.[0]?.tier || 'Standard';
+    const { size: firstSize, tier: firstTier, unitPrice } = getDefaultQuickAddVariant(product);
     addItem({
       product,
       size: firstSize,
       tier: firstTier,
+      unitPrice,
       frame: 'No Frame',
       quantity: 1,
     });
