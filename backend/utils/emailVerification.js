@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import crypto from 'crypto';
 import User from '../models/User.js';
+import { renderVerificationCode3D } from './emailTemplates3D.js';
 
 // Initialize Resend with API key
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -72,130 +73,20 @@ export const sendVerificationEmail = async (userId, email, name, preGeneratedCod
       });
     }
 
-    // Professional HTML email template
-    const htmlTemplate = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            background-color: #f4f4f4;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            max-width: 600px;
-            margin: 40px auto;
-            background: white;
-            border-radius: 12px;
-            overflow: hidden;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-          }
-          .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 30px;
-            text-align: center;
-          }
-          .header h1 {
-            margin: 0;
-            font-size: 28px;
-            font-weight: 700;
-          }
-          .content {
-            padding: 40px 30px;
-          }
-          .code-box {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            font-size: 36px;
-            font-weight: bold;
-            letter-spacing: 8px;
-            text-align: center;
-            padding: 20px;
-            margin: 30px 0;
-            border-radius: 8px;
-            font-family: 'Courier New', monospace;
-          }
-          .warning {
-            background: #fff3cd;
-            border-left: 4px solid #ffc107;
-            padding: 15px;
-            margin: 20px 0;
-            border-radius: 4px;
-          }
-          .info {
-            background: #e7f3ff;
-            border-left: 4px solid #2196F3;
-            padding: 15px;
-            margin: 20px 0;
-            border-radius: 4px;
-          }
-          .footer {
-            background: #f8f9fa;
-            padding: 20px 30px;
-            text-align: center;
-            color: #6c757d;
-            font-size: 14px;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1>🎨 VYBE</h1>
-            <p style="margin: 10px 0 0 0; opacity: 0.9;">Visualize Your Best Essence</p>
-          </div>
-          
-          <div class="content">
-            <h2 style="color: #333; margin-top: 0;">Hello, ${name}! 👋</h2>
-            <p style="font-size: 16px;">You're one step away from accessing your VYBE account.</p>
-            
-            <p style="font-size: 16px;">Your verification code is:</p>
-            
-            <div class="code-box">
-              ${verificationCode}
-            </div>
-            
-            <div class="warning">
-              <strong>⏰ Important:</strong> This code will expire in <strong>10 minutes</strong>. Please enter it soon!
-            </div>
-            
-            <div class="info">
-              <strong>🔒 Security Tips:</strong>
-              <ul style="margin: 10px 0; padding-left: 20px;">
-                <li>Never share this code with anyone</li>
-                <li>VYBE staff will never ask for this code</li>
-                <li>If you didn't request this, please ignore this email</li>
-              </ul>
-            </div>
-            
-            <p style="margin-top: 30px; color: #6c757d; font-size: 14px;">
-              Having trouble? Contact us at support@vybe.bd
-            </p>
-          </div>
-          
-          <div class="footer">
-            <p style="margin: 5px 0;">© ${new Date().getFullYear()} VYBE. All rights reserved.</p>
-            <p style="margin: 5px 0;">This is an automated email. Please do not reply.</p>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
+    const { subject, html, text } = renderVerificationCode3D({
+      name,
+      code: verificationCode,
+      expiresMinutes: 10,
+    });
 
     // Send email using Resend
     const sender = process.env.RESEND_FROM || 'VYBE Security <security@vybe.bd>';
     const result = await sendEmail({
       from: sender,
       to: email,
-      subject: 'Verify your VYBE Account',
-      html: htmlTemplate
+      subject,
+      html,
+      text,
     });
 
     if (!result.success) {
