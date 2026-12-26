@@ -272,42 +272,44 @@ export default function Customize() {
                 className="py-6 flex items-center justify-center perspective-1400"
               >
                 <div
-                  className={`relative w-full max-w-[380px] aspect-[3/4] shadow-frame transition-transform duration-200 ease-expo-out ${selectedFrame.borderClass}`}
+                  className="relative w-full max-w-[380px] aspect-[3/4] shadow-frame transition-transform duration-200 ease-expo-out"
                   style={
                     allow3D
                       ? { transform: 'rotateX(var(--c-rx)) rotateY(var(--c-ry))' }
                       : undefined
                   }
                 >
-                  <div className="relative w-full h-full bg-surface border border-subtle overflow-hidden flex items-center justify-center">
-                    {previewUrl ? (
-                      <>
-                        <img
-                          src={previewUrl}
-                          alt="Custom poster preview"
-                          className="absolute inset-0 w-full h-full object-cover"
-                        />
-                        {textOverlay.trim() && (
-                          <div className="absolute bottom-4 left-4 right-4 bg-black/75 text-white px-3 py-2 text-center font-display text-sm tracking-wide">
-                            {textOverlay}
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="p-8 text-center flex flex-col items-center gap-3 cursor-pointer hover:bg-muted-bg/50 w-full h-full justify-center transition-colors"
-                      >
-                        <LuImage className="w-10 h-10 text-vermilion" aria-hidden="true" />
-                        <span className="font-display text-lg font-bold text-ink">
-                          Drop Artwork or Click to Upload
-                        </span>
-                        <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                          JPG · PNG · WEBP · MIN 300×300PX
-                        </span>
-                      </button>
-                    )}
+                  <div className={`absolute inset-0 overflow-hidden flex ${selectedFrame.borderClass}`}>
+                    <div className="relative flex-1 min-w-0 min-h-0 bg-surface border border-subtle overflow-hidden flex items-center justify-center">
+                      {previewUrl ? (
+                        <>
+                          <img
+                            src={previewUrl}
+                            alt="Custom poster preview"
+                            className="absolute inset-0 block w-full h-full object-cover"
+                          />
+                          {textOverlay.trim() && (
+                            <div className="absolute bottom-4 left-4 right-4 bg-black/75 text-white px-3 py-2 text-center font-display text-sm tracking-wide">
+                              {textOverlay}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="p-8 text-center flex flex-col items-center gap-3 cursor-pointer hover:bg-muted-bg/50 w-full h-full justify-center transition-colors"
+                        >
+                          <LuImage className="w-10 h-10 text-vermilion" aria-hidden="true" />
+                          <span className="font-display text-lg font-bold text-ink">
+                            Drop Artwork or Click to Upload
+                          </span>
+                          <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                            JPG · PNG · WEBP · MIN 300×300PX
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

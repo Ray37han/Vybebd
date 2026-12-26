@@ -204,7 +204,7 @@ const healthHandler = (req, res) => {
     db: MONGO_READY_STATES[dbReadyState] || 'unknown',
     dbReadyState,
     message: 'VYBE API is running',
-    emailConfigured: !!process.env.EMAIL_USER && !!process.env.EMAIL_PASS,
+    emailConfigured: Boolean(process.env.RESEND_API_KEY || (process.env.EMAIL_USER && process.env.EMAIL_PASS)),
     timestamp: new Date().toISOString()
   });
 };

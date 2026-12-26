@@ -108,6 +108,14 @@ export default function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <a
+                  href="mailto:support@vybe.bd"
+                  className="py-1.5 text-sm text-ink-secondary hover:text-ink inline-block transition-colors"
+                >
+                  support@vybe.bd
+                </a>
+              </li>
             </ul>
           </div>
 

@@ -45,7 +45,14 @@ export default function TermsOfService() {
               <h2 className="font-display text-xl font-bold text-ink">3. Transit Damage Replacement</h2>
               <p>
                 Every print ships in rigid protective packaging. If an order arrives damaged in
-                transit, share unboxing photos within 24 hours via WhatsApp for free replacement.
+                transit, share unboxing photos within 24 hours via WhatsApp or email{' '}
+                <a
+                  href="mailto:support@vybe.bd"
+                  className="underline text-ink hover:text-vermilion"
+                >
+                  support@vybe.bd
+                </a>{' '}
+                for free replacement.
               </p>
             </section>
           </div>

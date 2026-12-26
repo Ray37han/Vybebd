@@ -24,6 +24,7 @@ import { protect, authorize } from '../middleware/auth.js';
 import { appendOrderToSheet, updateOrderInSheet } from '../services/googleSheets.js';
 import { sendOrderNotification, sendStatusNotification } from '../services/whatsapp.js';
 import { sendTelegramOrderNotification } from '../utils/telegramNotifier.js';
+import { sendPipelineOrderConfirmation } from '../utils/emailService.js';
 import courierAdapter, { SUPPORTED_COURIERS } from '../services/courier/index.js';
 import { sendCapiPurchase } from '../services/metaCapi.js';
 
@@ -370,6 +371,13 @@ router.post('/create', orderRateLimiter, createOrderValidators, async (req, res)
     }).catch(err => {
       console.error('[CAPI] Purchase send failed:', err.message);
     });
+
+    /* 8b. Customer confirmation email via Resend (non-blocking, when email provided) */
+    if (newOrder.email) {
+      sendPipelineOrderConfirmation(newOrder.toObject()).catch((err) => {
+        console.error('[Email] Order confirmation failed:', err.message);
+      });
+    }
 
     /* 9. Respond immediately */
     return res.status(201).json({
