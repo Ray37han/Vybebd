@@ -19,7 +19,7 @@ export const generateVerificationCode = () => {
  * @param {Object} options - Email options { to, subject, html, from }
  * @returns {Object} { success, data/error }
  */
-export const sendEmail = async ({ to, subject, html, from, replyTo }) => {
+export const sendEmail = async ({ to, subject, html, text, from, replyTo }) => {
   try {
     if (!process.env.RESEND_API_KEY) {
       console.error('❌ RESEND_API_KEY is not configured');
@@ -32,9 +32,10 @@ export const sendEmail = async ({ to, subject, html, from, replyTo }) => {
     const { data, error } = await resend.emails.send({
       from: sender,
       to: recipients,
-      reply_to: replyTo || process.env.SUPPORT_EMAIL || 'support@vybe.bd',
+      replyTo: replyTo || process.env.SUPPORT_EMAIL || 'support@vybe.bd',
       subject,
-      html
+      html,
+      ...(text ? { text } : {}),
     });
 
     if (error) {
