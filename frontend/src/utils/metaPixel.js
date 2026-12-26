@@ -13,26 +13,14 @@
  */
 
 import { getAttribution } from './attribution';
+import { API_BASE_URL } from '../config/api';
 
 /* ─── Config ──────────────────────────────────────────────────────────────── */
 const FALLBACK_PIXEL_ID = '1246045817654160';
 const ENV_PIXEL_ID = (import.meta.env.VITE_META_PIXEL_ID || '').trim();
 const PIXEL_ID = ENV_PIXEL_ID || FALLBACK_PIXEL_ID;
 
-const PRODUCTION_API_URL = 'https://vybe-backend-93eu.onrender.com/api';
-
-function resolveApiBase() {
-  if (import.meta.env.PROD) {
-    return PRODUCTION_API_URL;
-  }
-  const envUrl = (import.meta.env.VITE_API_URL || '').trim();
-  if (!envUrl || envUrl.startsWith('/')) {
-    return 'http://localhost:5001/api';
-  }
-  return envUrl;
-}
-
-const API_BASE = resolveApiBase();
+const API_BASE = API_BASE_URL;
 
 /* ─── Internal state ──────────────────────────────────────────────────────── */
 let _initialized = false;

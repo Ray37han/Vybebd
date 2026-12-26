@@ -193,7 +193,7 @@ export const sendLoginNotification = async (user, req, loginMethod = 'otp') => {
       `;
 
     const result = await sendEmail({
-      from: process.env.RESEND_FROM || 'VYBE Security <security@vybebd.store>',
+      from: process.env.RESEND_FROM || 'VYBE Security <security@vybe.bd>',
       to: user.email,
       subject: '🔐 New Login to Your VYBE Account',
       html: htmlTemplate
@@ -365,7 +365,7 @@ export const sendSuspiciousLoginAlert = async (user, req, reason) => {
       `;
 
     const result = await sendEmail({
-      from: process.env.RESEND_FROM || 'VYBE Security <security@vybebd.store>',
+      from: process.env.RESEND_FROM || 'VYBE Security <security@vybe.bd>',
       to: user.email,
       subject: '🚨 Suspicious Login Attempt Detected',
       html: htmlTemplate

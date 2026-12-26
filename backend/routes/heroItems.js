@@ -24,7 +24,8 @@ router.get('/admin', protect, authorize('admin'), async (req, res) => {
   try {
     const heroItems = await HeroItem.find()
       .populate('product', POPULATE_PRODUCT_FIELDS)
-      .sort({ order: 1, createdAt: 1 });
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
 
     res.json({
       success: true,
@@ -46,7 +47,8 @@ router.get('/', async (req, res) => {
   try {
     const heroItems = await HeroItem.find({ isActive: true })
       .populate('product', POPULATE_PRODUCT_FIELDS)
-      .sort({ order: 1, createdAt: 1 });
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({

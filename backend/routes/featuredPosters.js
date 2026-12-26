@@ -13,7 +13,8 @@ router.get('/', cacheMiddleware(120), async (req, res) => {
     const posters = await FeaturedPoster.find({ isActive: true })
       .populate('productId', 'name basePrice originalPrice images rating')
       .sort({ order: 1 })
-      .select('-__v');
+      .select('-__v')
+      .lean();
     
     res.json(posters);
   } catch (error) {
@@ -30,7 +31,8 @@ router.get('/admin/all', protect, authorize('admin'), async (req, res) => {
     const posters = await FeaturedPoster.find()
       .populate('productId', 'name basePrice originalPrice images rating')
       .sort({ order: 1 })
-      .select('-__v');
+      .select('-__v')
+      .lean();
     
     res.json(posters);
   } catch (error) {

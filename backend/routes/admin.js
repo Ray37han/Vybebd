@@ -91,22 +91,22 @@ router.get('/products/export', async (req, res) => {
 // @access  Private/Admin
 router.get('/dashboard', async (req, res) => {
   try {
-    const totalProducts = await Product.countDocuments();
-    const totalOrders = await Order.countDocuments();
-    const totalUsers = await User.countDocuments();
-    
-    const totalRevenue = await Order.aggregate([
-      { $match: { 'paymentInfo.status': 'completed' } },
-      { $group: { _id: null, total: { $sum: '$pricing.total' } } }
-    ]);
-
-    const recentOrders = await Order.find()
-      .populate('user', 'name email')
-      .sort('-createdAt')
-      .limit(10);
-
-    const ordersByStatus = await Order.aggregate([
-      { $group: { _id: '$orderStatus', count: { $sum: 1 } } }
+    const [totalProducts, totalOrders, totalUsers, totalRevenue, recentOrders, ordersByStatus] = await Promise.all([
+      Product.countDocuments(),
+      Order.countDocuments(),
+      User.countDocuments(),
+      Order.aggregate([
+        { $match: { 'paymentInfo.status': 'completed' } },
+        { $group: { _id: null, total: { $sum: '$pricing.total' } } }
+      ]),
+      Order.find()
+        .populate('user', 'name email')
+        .sort('-createdAt')
+        .limit(10)
+        .lean(),
+      Order.aggregate([
+        { $group: { _id: '$orderStatus', count: { $sum: 1 } } }
+      ]),
     ]);
 
     res.json({
@@ -584,7 +584,7 @@ router.put('/orders/:id/status', async (req, res) => {
         status === 'delivered' ? 'has been delivered' :
         status === 'cancelled' ? 'has been cancelled' :
         'status updated'
-      }.${trackingNumber ? ` Tracking: ${trackingNumber}` : ''}\nTrack: ${process.env.CLIENT_URL || 'http://localhost:3000'}/my-orders`;
+      }.${trackingNumber ? ` Tracking: ${trackingNumber}` : ''}\nTrack: ${process.env.CLIENT_URL || 'https://vybe.bd'}/my-orders`;
       
       logSMS(order.shippingAddress.phone, smsMessage);
       sendOrderStatusUpdateSMS(order, order.shippingAddress.phone, status)
@@ -669,12 +669,31 @@ router.put('/orders/:id/payment', async (req, res) => {
 // @access  Private/Admin
 router.get('/users', async (req, res) => {
   try {
-    const users = await User.find().select('-password').sort('-createdAt');
+    const pageNum = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 500);
+    const skip = (pageNum - 1) * limitNum;
+
+    const [users, total] = await Promise.all([
+      User.find()
+        .select('-password')
+        .sort('-createdAt')
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
+      User.countDocuments(),
+    ]);
 
     res.json({
       success: true,
       data: users,
-      count: users.length
+      count: users.length,
+      total,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        pages: Math.ceil(total / limitNum),
+      },
     });
   } catch (error) {
     res.status(500).json({

@@ -3,10 +3,15 @@ import { createClient } from 'redis';
 let redisClient = null;
 
 export const connectRedis = async () => {
+  if (!process.env.REDIS_URL) {
+    console.log('ℹ️  REDIS_URL not set — running without Redis cache');
+    return null;
+  }
+
   try {
     // Create Redis client
     redisClient = createClient({
-      url: process.env.REDIS_URL || 'redis://localhost:6379',
+      url: process.env.REDIS_URL,
       socket: {
         reconnectStrategy: (retries) => {
           if (retries > 10) {

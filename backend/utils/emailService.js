@@ -119,7 +119,7 @@ const getOrderConfirmationEmail = (order) => {
       <p>We'll send you another email when your order ships. If you have any questions, feel free to contact us!</p>
       
       <div style="text-align: center;">
-        <a href="${process.env.CLIENT_URL || 'http://localhost:3000'}/my-orders" class="button">Track Your Order</a>
+        <a href="${process.env.CLIENT_URL || 'https://vybe.bd'}/my-orders" class="button">Track Your Order</a>
       </div>
     </div>
     
@@ -191,7 +191,7 @@ const getOrderStatusUpdateEmail = (order, statusUpdate) => {
       })}</p>
       
       <div style="text-align: center;">
-        <a href="${process.env.CLIENT_URL || 'http://localhost:3000'}/my-orders" class="button">View Order Details</a>
+        <a href="${process.env.CLIENT_URL || 'https://vybe.bd'}/my-orders" class="button">View Order Details</a>
       </div>
       
       <p>Thank you for your patience!</p>
@@ -211,7 +211,7 @@ const getOrderStatusUpdateEmail = (order, statusUpdate) => {
 const sendEmailWrapper = async (to, subject, html) => {
   try {
     const result = await sendEmail({
-      from: process.env.RESEND_FROM || 'VYBE Posters <no-reply@vybebd.store>',
+      from: process.env.RESEND_FROM || 'VYBE Posters <no-reply@vybe.bd>',
       to,
       subject,
       html,
@@ -307,7 +307,7 @@ const getCustomOrderRejectionEmail = (user, order, rejectionReason) => {
       </ul>
       
       <div style="text-align: center;">
-        <a href="${process.env.CLIENT_URL || 'http://localhost:3000'}/customize" class="button">Create New Custom Order</a>
+        <a href="${process.env.CLIENT_URL || 'https://vybe.bd'}/customize" class="button">Create New Custom Order</a>
       </div>
       
       <p>We apologize for any inconvenience and look forward to helping you create the perfect custom poster!</p>

@@ -4,6 +4,7 @@ import User from '../models/User.js';
 import { protect } from '../middleware/auth.js';
 import { sendVerificationEmail, verifyCode, generateVerificationCode } from '../utils/emailVerification.js';
 import { otpRateLimiter, loginRateLimiter, resetOtpRateLimit, resetLoginRateLimit } from '../middleware/rateLimiter.js';
+import { authLimiter } from '../middleware/security.js';
 import { 
   generateDeviceFingerprint, 
   isTrustedDevice, 
@@ -30,10 +31,20 @@ const generateToken = (id) => {
   });
 };
 
+const getAuthCookieOptions = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+  };
+};
+
 // @route   POST /api/auth/register
 // @desc    Register new user & send verification email
 // @access  Public
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
 
@@ -139,11 +150,7 @@ router.post('/login', loginRateLimiter, async (req, res) => {
     // Generate token and log user in directly
     const token = generateToken(user._id);
     
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 30 * 24 * 60 * 60 * 1000
-    });
+    res.cookie('token', token, getAuthCookieOptions());
 
     // Reset rate limits
     resetLoginRateLimit(req.ip || req.connection.remoteAddress);
@@ -194,7 +201,7 @@ router.post('/login', loginRateLimiter, async (req, res) => {
 // @route   POST /api/auth/verify-email
 // @desc    Verify email address after registration
 // @access  Public
-router.post('/verify-email', async (req, res) => {
+router.post('/verify-email', authLimiter, async (req, res) => {
   try {
     const { email, code } = req.body;
 
@@ -229,11 +236,7 @@ router.post('/verify-email', async (req, res) => {
     const token = generateToken(user._id);
 
     // Set cookie
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 30 * 24 * 60 * 60 * 1000
-    });
+    res.cookie('token', token, getAuthCookieOptions());
 
     // Reset rate limits
     resetOtpRateLimit(email);
@@ -363,7 +366,7 @@ router.post('/forgot-password', otpRateLimiter, async (req, res) => {
 // @route   POST /api/auth/reset-password-with-email
 // @desc    Verify email code and log user in (password reset flow)
 // @access  Public
-router.post('/reset-password-with-email', async (req, res) => {
+router.post('/reset-password-with-email', authLimiter, async (req, res) => {
   try {
     const { email, code } = req.body;
 
@@ -391,11 +394,7 @@ router.post('/reset-password-with-email', async (req, res) => {
     const token = generateToken(user._id);
 
     // Set cookie
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 30 * 24 * 60 * 60 * 1000
-    });
+    res.cookie('token', token, getAuthCookieOptions());
 
     // Reset rate limits
     resetOtpRateLimit(email);
@@ -458,11 +457,7 @@ router.post('/login-with-backup', loginRateLimiter, async (req, res) => {
     // Generate token
     const token = generateToken(user._id);
 
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 30 * 24 * 60 * 60 * 1000
-    });
+    res.cookie('token', token, getAuthCookieOptions());
 
     // Reset rate limits
     resetLoginRateLimit(req.ip || req.connection.remoteAddress);
@@ -710,7 +705,7 @@ router.put('/me', protect, async (req, res) => {
 // @route   POST /api/auth/google-login
 // @desc    Sign in or register via Google (Firebase)
 // @access  Public
-router.post('/google-login', async (req, res) => {
+router.post('/google-login', authLimiter, async (req, res) => {
   try {
     const { idToken } = req.body;
     if (!idToken) {
@@ -744,6 +739,7 @@ router.post('/google-login', async (req, res) => {
     }
 
     const token = generateToken(user._id);
+    res.cookie('token', token, getAuthCookieOptions());
     res.json({
       success: true,
       message: 'Login successful',
@@ -767,8 +763,9 @@ router.post('/google-login', async (req, res) => {
 // @access  Private
 router.post('/logout', protect, (req, res) => {
   res.cookie('token', 'none', {
+    ...getAuthCookieOptions(),
+    maxAge: undefined,
     expires: new Date(Date.now() + 10 * 1000),
-    httpOnly: true
   });
 
   res.json({

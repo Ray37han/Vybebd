@@ -18,18 +18,9 @@ import {
 import { LuRefreshCw } from 'react-icons/lu';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
+import { API_BASE_URL, SOCKET_URL } from '../../config/api';
 
-const FALLBACK_API_URL = 'https://vybe-backend-93eu.onrender.com/api';
-
-function resolveApiBase() {
-  if (import.meta.env.PROD) return FALLBACK_API_URL;
-  const envUrl = (import.meta.env.VITE_API_URL || '').trim();
-  if (!envUrl || envUrl.startsWith('/') || envUrl.includes('vybebd.store') || envUrl.includes('vybe.bd')) return FALLBACK_API_URL;
-  return envUrl;
-}
-
-const RAW_API_URL = resolveApiBase();
-const SOCKET_URL = (import.meta.env.VITE_SOCKET_URL || '').trim() || RAW_API_URL.replace(/\/api$/, '');
+const RAW_API_URL = API_BASE_URL;
 const SERIES_COLORS = ['#E10600', '#111111', '#0E7A42', '#1D4ED8', '#B45309', '#6E6E6A'];
 
 function formatCurrency(n) {

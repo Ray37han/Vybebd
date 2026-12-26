@@ -33,6 +33,7 @@ router.post('/',
   preventDuplicateOrders,
   async (req, res) => {
   const session = await mongoose.startSession();
+  let committed = false;
 
   try {
     session.startTransaction();
@@ -126,12 +127,12 @@ router.post('/',
     await User.findByIdAndUpdate(req.user._id, { $push: { orders: order._id } }, { session });
 
     await session.commitTransaction();
-    session.endSession();
+    committed = true;
 
     console.log(`✅ Order ${orderNumber} created`);
 
     // Send notifications (non-blocking)
-    const populatedOrder = await Order.findById(order._id).populate('items.product', 'name images');
+    const populatedOrder = await Order.findById(order._id).populate('items.product', 'name images').lean();
     if (req.user.email) {
       sendOrderConfirmation(populatedOrder, req.user.email).catch(err =>
         console.error('Email notification failed:', err)
@@ -149,10 +150,13 @@ router.post('/',
     res.status(201).json({ success: true, data: order, message: 'Order created successfully' });
 
   } catch (error) {
-    await session.abortTransaction();
-    session.endSession();
+    if (!committed && session.inTransaction()) {
+      await session.abortTransaction();
+    }
     console.error('❌ Order creation failed:', error);
     res.status(500).json({ success: false, message: error.message || 'Order creation failed' });
+  } finally {
+    session.endSession();
   }
 });
 
@@ -164,7 +168,9 @@ router.get('/my-orders', protect, async (req, res) => {
   try {
     const orders = await Order.find({ user: req.user._id })
       .populate('items.product', 'name images')
-      .sort('-createdAt');
+      .sort('-createdAt')
+      .limit(100)
+      .lean();
 
     res.json({
       success: true,
@@ -224,24 +230,28 @@ router.get('/', protect, authorize('admin'), async (req, res) => {
     const { status, page = 1, limit = 20 } = req.query;
     
     const query = status ? { orderStatus: status } : {};
-    const skip = (Number(page) - 1) * Number(limit);
+    const pageNum = Math.max(Number(page) || 1, 1);
+    const limitNum = Math.min(Math.max(Number(limit) || 20, 1), 200);
+    const skip = (pageNum - 1) * limitNum;
 
-    const orders = await Order.find(query)
-      .populate('user', 'name email')
-      .sort('-createdAt')
-      .limit(Number(limit))
-      .skip(skip);
-
-    const total = await Order.countDocuments(query);
+    const [orders, total] = await Promise.all([
+      Order.find(query)
+        .populate('user', 'name email')
+        .sort('-createdAt')
+        .limit(limitNum)
+        .skip(skip)
+        .lean(),
+      Order.countDocuments(query),
+    ]);
 
     res.json({
       success: true,
       data: orders,
       pagination: {
-        page: Number(page),
-        limit: Number(limit),
+        page: pageNum,
+        limit: limitNum,
         total,
-        pages: Math.ceil(total / Number(limit))
+        pages: Math.ceil(total / limitNum)
       }
     });
   } catch (error) {

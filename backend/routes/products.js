@@ -1,5 +1,7 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import Product from '../models/Product.js';
+import { protect } from '../middleware/auth.js';
 import { cacheMiddleware } from '../middleware/cache.js';
 import { paginate, parsePaginationParams } from '../utils/pagination.js';
 import { transformProductsImages, transformProductImages } from '../utils/cloudinaryTransform.js';
@@ -430,6 +432,13 @@ router.get('/search/suggestions', cacheMiddleware(CACHE_TTL), async (req, res) =
 // @access  Public
 router.get('/:id', cacheMiddleware(CACHE_TTL_SINGLE), async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid product ID'
+      });
+    }
+
     const product = await Product.findById(req.params.id)
       .populate('reviews.user', 'name')
       .lean(); // Use lean for better performance
@@ -461,6 +470,13 @@ router.get('/:id', cacheMiddleware(CACHE_TTL_SINGLE), async (req, res) => {
 // @access  Public
 router.get('/:id/related', cacheMiddleware(CACHE_TTL), async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid product ID'
+      });
+    }
+
     const product = await Product.findById(req.params.id)
       .select('normalizedCategory normalizedTags groupKey')
       .lean();
@@ -570,8 +586,15 @@ router.get('/category/:category', cacheMiddleware(CACHE_TTL), async (req, res) =
 // @route   POST /api/products/:id/review
 // @desc    Add product review
 // @access  Private
-router.post('/:id/review', async (req, res) => {
+router.post('/:id/review', protect, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid product ID'
+      });
+    }
+
     const { rating, comment } = req.body;
     const product = await Product.findById(req.params.id);
 

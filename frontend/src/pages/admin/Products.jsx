@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { LuPlus, LuTrash2, LuPencil, LuDownload, LuSearch, LuX } from 'react-icons/lu';
 import { adminAPI, productsAPI, categoriesAPI } from '../../api';
+import { API_BASE_URL } from '../../config/api';
 import { ALL_PRODUCT_CATEGORIES } from '../../constants/categories';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -258,10 +259,7 @@ export default function AdminProducts() {
   const handleExport = async (format) => {
     try {
       const token = localStorage.getItem('token');
-      const base = import.meta.env.PROD
-        ? 'https://vybe-backend-93eu.onrender.com/api'
-        : import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
-      const res = await fetch(`${base}/admin/products/export?format=${format}`, {
+      const res = await fetch(`${API_BASE_URL}/admin/products/export?format=${format}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error();

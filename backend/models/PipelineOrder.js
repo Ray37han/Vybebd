@@ -160,6 +160,10 @@ const pipelineOrderSchema = new mongoose.Schema(
 // Compound index for IP-based rate-limiting queries (count per IP per hour)
 pipelineOrderSchema.index({ ipAddress: 1, createdAt: -1 });
 
+// Compound indexes for /api/pipeline/my-orders lookups
+pipelineOrderSchema.index({ phone: 1, createdAt: -1 });
+pipelineOrderSchema.index({ email: 1, createdAt: -1 });
+
 // Text index for search
 pipelineOrderSchema.index({ orderId: 'text', phone: 'text', customerName: 'text' });
 pipelineOrderSchema.index({ status: 1, district: 1, createdAt: -1 });

@@ -87,10 +87,21 @@ const ALLOWED_ORIGIN_PATTERNS = [
   /^https?:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?$/,
 ];
 
+const getAllowedEnvOrigins = () => {
+  const raw = [process.env.CORS_ORIGINS || '', process.env.CLIENT_URL || '']
+    .join(',')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return new Set(raw);
+};
+
 const isAllowedOrigin = (origin) => {
   if (!origin) return true;
   if (typeof origin !== 'string') return false;
-  return ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin));
+  const normalized = origin.trim().replace(/\/+$/, '');
+  if (getAllowedEnvOrigins().has(normalized)) return true;
+  return ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(normalized));
 };
 
 const corsOptions = {
@@ -175,17 +186,31 @@ io.on('connection', (socket) => {
   });
 });
 
-// DB-independent health check (placed before rate limiter so uptime monitors never throttle)
-app.get('/api/health', (req, res) => {
+// DB connection state map
+const MONGO_READY_STATES = {
+  0: 'disconnected',
+  1: 'connected',
+  2: 'connecting',
+  3: 'disconnecting',
+};
+
+// Lightweight health check (placed before rate limiter so uptime monitors never throttle)
+const healthHandler = (req, res) => {
+  const dbReadyState = mongoose.connection.readyState;
   res.set('Cache-Control', 'no-store');
-  res.json({
+  res.status(200).json({
     status: 'ok',
-    uptime: process.uptime(),
+    uptime: Math.round(process.uptime()),
+    db: MONGO_READY_STATES[dbReadyState] || 'unknown',
+    dbReadyState,
     message: 'VYBE API is running',
     emailConfigured: !!process.env.EMAIL_USER && !!process.env.EMAIL_PASS,
     timestamp: new Date().toISOString()
   });
-});
+};
+
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
 
 app.use('/api/', generalLimiter);
 
@@ -220,19 +245,53 @@ app.use((req, res, next) => {
   next();
 });
 
-// MongoDB connection with optimization options
+// MongoDB connection with retry & listeners (only when running as server entrypoint)
+const MAX_MONGO_RETRIES = 5;
+const connectMongoDB = async (attempt = 1) => {
+  const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/vybe-store';
+  try {
+    await mongoose.connect(mongoUri, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+    });
+    console.log('✅ MongoDB connected successfully');
+    connectRedis();
+  } catch (err) {
+    console.error(`❌ MongoDB connection error (attempt ${attempt}/${MAX_MONGO_RETRIES}):`, err.message);
+    if (attempt < MAX_MONGO_RETRIES) {
+      const delayMs = Math.min(1000 * 2 ** (attempt - 1), 15000);
+      console.log(`🔄 Retrying MongoDB connection in ${delayMs}ms...`);
+      setTimeout(() => {
+        connectMongoDB(attempt + 1);
+      }, delayMs).unref();
+    } else {
+      console.error('❌ MongoDB connection failed after maximum retries.');
+    }
+  }
+};
+
 if (shouldStartServer) {
-  mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/vybe-store', {
-    maxPoolSize: 10, // Connection pool size
-    serverSelectionTimeoutMS: 5000,
-    socketTimeoutMS: 45000,
-  })
-    .then(() => {
-      console.log('✅ MongoDB connected successfully');
-      // Connect to Redis (optional, continues without it if unavailable)
-      connectRedis();
-    })
-    .catch((err) => console.error('❌ MongoDB connection error:', err));
+  if (!process.env.JWT_SECRET) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('❌ FATAL: JWT_SECRET environment variable is required in production');
+      process.exit(1);
+    } else {
+      console.warn('⚠️  JWT_SECRET is not set — auth token signing/verification will fail.');
+    }
+  }
+
+  mongoose.connection.on('error', (err) => {
+    console.error('❌ MongoDB runtime error:', err.message);
+  });
+  mongoose.connection.on('disconnected', () => {
+    console.warn('⚠️  MongoDB disconnected');
+  });
+  mongoose.connection.on('reconnected', () => {
+    console.log('✅ MongoDB reconnected');
+  });
+
+  connectMongoDB();
 }
 
 // API Routes
@@ -327,37 +386,58 @@ if (shouldStartServer) {
   server.keepAliveTimeout = 65000; // Keep alive for 65 seconds
   server.headersTimeout = 66000; // Headers timeout slightly longer than keep alive
 
-  // Graceful shutdown
-  process.on('SIGTERM', async () => {
-    console.log('👋 SIGTERM signal received: closing HTTP server');
-    server.close(async () => {
-      console.log('🔒 HTTP server closed');
-      
-      // Close database connection
-      await mongoose.connection.close();
-      console.log('🔒 MongoDB connection closed');
-      
-      // Close Redis connection
-      await closeRedis();
-      
-      process.exit(0);
-    });
+  // Graceful shutdown (Heroku sends SIGTERM with a 30s kill window)
+  let shuttingDown = false;
+  const gracefulShutdown = (signal, exitCode = 0) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`👋 ${signal} signal received: shutting down gracefully`);
+
+    const forceTimer = setTimeout(() => {
+      console.error('⏱️  Forced shutdown after timeout');
+      process.exit(1);
+    }, 10000);
+    forceTimer.unref();
+
+    const finish = async () => {
+      try {
+        await mongoose.connection.close();
+        console.log('🔒 MongoDB connection closed');
+      } catch (err) {
+        console.error('⚠️  Error closing MongoDB:', err.message);
+      }
+      try {
+        await closeRedis();
+      } catch (err) {
+        console.error('⚠️  Error closing Redis:', err.message);
+      }
+      clearTimeout(forceTimer);
+      process.exit(exitCode);
+    };
+
+    try {
+      io.close(() => {
+        server.close(() => {
+          console.log('🔒 HTTP server closed');
+          finish();
+        });
+      });
+    } catch (err) {
+      console.error('⚠️  Error closing server:', err.message);
+      finish();
+    }
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM', 0));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT', 0));
+
+  process.on('unhandledRejection', (reason) => {
+    console.error('❌ Unhandled Promise Rejection:', reason);
   });
 
-  process.on('SIGINT', async () => {
-    console.log('👋 SIGINT signal received: closing HTTP server');
-    server.close(async () => {
-      console.log('🔒 HTTP server closed');
-      
-      // Close database connection
-      await mongoose.connection.close();
-      console.log('🔒 MongoDB connection closed');
-      
-      // Close Redis connection
-      await closeRedis();
-      
-      process.exit(0);
-    });
+  process.on('uncaughtException', (err) => {
+    console.error('❌ Uncaught Exception:', err);
+    gracefulShutdown('uncaughtException', 1);
   });
 }
 

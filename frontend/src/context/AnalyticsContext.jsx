@@ -14,25 +14,11 @@ import { createContext, useContext, useEffect, useRef, useCallback, useMemo } fr
 import { useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/index';
 import { getAttribution } from '../utils/attribution';
+import { API_BASE_URL, SOCKET_URL } from '../config/api';
 
 const AnalyticsContext = createContext(null);
 
-// Resolve API/socket URL robustly for production deploys.
-const PRODUCTION_API_URL = 'https://vybe-backend-93eu.onrender.com/api';
-
-function resolveApiBase() {
-  if (import.meta.env.PROD) {
-    return PRODUCTION_API_URL;
-  }
-  const envUrl = (import.meta.env.VITE_API_URL || '').trim();
-  if (!envUrl || envUrl.startsWith('/')) {
-    return 'http://localhost:5001/api';
-  }
-  return envUrl;
-}
-
-const API_BASE = resolveApiBase();
-const SOCKET_URL = (import.meta.env.VITE_SOCKET_URL || '').trim() || API_BASE.replace(/\/api$/, '');
+const API_BASE = API_BASE_URL;
 
 /**
  * Generate or retrieve a persistent session ID for this browser.

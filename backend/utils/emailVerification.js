@@ -26,7 +26,7 @@ export const sendEmail = async ({ to, subject, html, from }) => {
       return { success: false, error: 'Email service not configured' };
     }
 
-    const sender = from || process.env.RESEND_FROM || 'VYBE Security <security@vybebd.store>';
+    const sender = from || process.env.RESEND_FROM || 'VYBE Security <security@vybe.bd>';
     const recipients = Array.isArray(to) ? to : [to];
 
     const { data, error } = await resend.emails.send({
@@ -174,7 +174,7 @@ export const sendVerificationEmail = async (userId, email, name, preGeneratedCod
             </div>
             
             <p style="margin-top: 30px; color: #6c757d; font-size: 14px;">
-              Having trouble? Contact us at support@vybebd.store
+              Having trouble? Contact us at support@vybe.bd
             </p>
           </div>
           
@@ -188,7 +188,7 @@ export const sendVerificationEmail = async (userId, email, name, preGeneratedCod
     `;
 
     // Send email using Resend
-    const sender = process.env.RESEND_FROM || 'VYBE Security <security@vybebd.store>';
+    const sender = process.env.RESEND_FROM || 'VYBE Security <security@vybe.bd>';
     const result = await sendEmail({
       from: sender,
       to: email,

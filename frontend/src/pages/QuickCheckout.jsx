@@ -9,6 +9,7 @@ import { LuLock, LuTruck, LuSmartphone, LuBanknote, LuArrowRight } from 'react-i
 import { useAuthStore, useCartStore } from '../store';
 import { trackInitiateCheckout, getMetaBrowserContext } from '../utils/metaPixel';
 import { getAttribution } from '../utils/attribution';
+import { API_BASE_URL } from '../config/api';
 import SEOHead from '../components/SEOHead';
 import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
@@ -37,9 +38,7 @@ const PAYMENT_METHODS = [
 
 const BD_PHONE_RE = /^01[3-9]\d{8}$/;
 
-const API_BASE = import.meta.env.PROD
-  ? 'https://vybe-backend-93eu.onrender.com/api'
-  : ((import.meta.env.VITE_API_URL || '').trim() || 'http://localhost:5001/api');
+const API_BASE = API_BASE_URL;
 
 export default function QuickCheckout() {
   const navigate = useNavigate();

@@ -2,6 +2,7 @@ import { useState, useEffect, Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom'; // ✅ Makes buttons work without page reload
 import { motion } from 'framer-motion';
 import { productsAPI } from '../api';
+import { API_BASE_URL } from '../config/api';
 
 // Critical Import
 import MobileHero from '../components/mobile/MobileHero.lcp';
@@ -46,9 +47,7 @@ export default function MobileHome() {
 
   const fetchData = async () => {
     try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
-      
-      fetch(`${API_URL}/hero-items`)
+      fetch(`${API_BASE_URL}/hero-items`)
         .then(res => res.json())
         .then(data => setHeroItems((data.data || []).map(item => item.product).filter(Boolean)))
         .catch(console.error);

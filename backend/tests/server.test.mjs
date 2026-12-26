@@ -370,4 +370,31 @@ describe('CORS preflight & Socket.IO origin enforcement', () => {
     assert.equal(blockedPoll.headers.get('access-control-allow-origin'), null);
     await blockedPoll.body?.cancel();
   });
+
+  it('GET /health and GET /api/health return 200 OK with uptime and DB state', async () => {
+    for (const healthPath of ['/health', '/api/health']) {
+      const res = await fetch(`${baseUrl}${healthPath}`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('cache-control'), 'no-store');
+      const body = await res.json();
+      assert.equal(body.status, 'ok');
+      assert.equal(typeof body.uptime, 'number');
+      assert.equal(typeof body.db, 'string');
+      assert.equal(typeof body.dbReadyState, 'number');
+      assert.ok(['disconnected', 'connected', 'connecting', 'disconnecting'].includes(body.db));
+    }
+  });
+
+  it('isAllowedOrigin honors CORS_ORIGINS env var and strips trailing slashes', () => {
+    const prevCors = process.env.CORS_ORIGINS;
+    process.env.CORS_ORIGINS = 'https://staging.vybe-custom.example/, https://partner.example';
+    try {
+      assert.equal(mod.isAllowedOrigin('https://staging.vybe-custom.example'), true);
+      assert.equal(mod.isAllowedOrigin('https://partner.example'), true);
+      assert.equal(mod.isAllowedOrigin('https://evil.example'), false);
+    } finally {
+      if (prevCors === undefined) delete process.env.CORS_ORIGINS;
+      else process.env.CORS_ORIGINS = prevCors;
+    }
+  });
 });

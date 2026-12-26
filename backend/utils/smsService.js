@@ -46,7 +46,7 @@ const getOrderConfirmationSMS = (order) => {
   return `VYBE Order Confirmed! Order #${order.orderNumber}
 Total: ৳${order.pricing?.total}
 ${order.paymentMethod === 'bkash' ? `Payment: bKash to 01747809138` : 'Payment: Cash on Delivery'}
-Track: ${process.env.CLIENT_URL || 'http://localhost:3000'}/my-orders
+Track: ${process.env.CLIENT_URL || 'https://vybe.bd'}/my-orders
 Thank you for shopping with VYBE!`;
 };
 
@@ -60,7 +60,7 @@ const getOrderStatusUpdateSMS = (order, status) => {
   };
 
   return `VYBE Order Update: Your order #${order.orderNumber} ${statusMessages[status] || 'status updated'}.
-Track: ${process.env.CLIENT_URL || 'http://localhost:3000'}/my-orders`;
+Track: ${process.env.CLIENT_URL || 'https://vybe.bd'}/my-orders`;
 };
 
 // Main notification functions

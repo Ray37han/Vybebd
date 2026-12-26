@@ -321,18 +321,28 @@ router.post('/create', orderRateLimiter, createOrderValidators, async (req, res)
     });
 
     /* 5. Sync to Google Sheets (non-blocking) */
-    appendOrderToSheet(newOrder.toObject()).then(result => {
-      if (result.success) {
-        PipelineOrder.findByIdAndUpdate(newOrder._id, { syncedToSheets: true }).exec();
-      }
-    });
+    appendOrderToSheet(newOrder.toObject())
+      .then((result) => {
+        if (result.success) {
+          return PipelineOrder.findByIdAndUpdate(newOrder._id, { syncedToSheets: true }).exec();
+        }
+        return null;
+      })
+      .catch((err) => {
+        console.error('[Sheets] Sync failed:', err.message);
+      });
 
     /* 6. WhatsApp notification (non-blocking) */
-    sendOrderNotification(newOrder.toObject()).then(result => {
-      if (result.success) {
-        PipelineOrder.findByIdAndUpdate(newOrder._id, { whatsappSent: true }).exec();
-      }
-    });
+    sendOrderNotification(newOrder.toObject())
+      .then((result) => {
+        if (result.success) {
+          return PipelineOrder.findByIdAndUpdate(newOrder._id, { whatsappSent: true }).exec();
+        }
+        return null;
+      })
+      .catch((err) => {
+        console.error('[WhatsApp] Notification failed:', err.message);
+      });
 
     /* 7. Telegram notification (non-blocking) */
     sendTelegramOrderNotification(newOrder.toObject()).catch(err => {
@@ -474,10 +484,18 @@ router.get('/orders', async (req, res) => {
     }
     if (courier) filter.courier = courier;
     if (district) filter.district = district;
-    if (phone) filter.phone = { $regex: phone, $options: 'i' };
-    if (orderIdSearch) filter.orderId = { $regex: orderIdSearch, $options: 'i' };
+    if (phone) {
+      const escapedPhone = String(phone).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.phone = { $regex: escapedPhone, $options: 'i' };
+    }
+    if (orderIdSearch) {
+      const escapedOrderId = String(orderIdSearch).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.orderId = { $regex: escapedOrderId, $options: 'i' };
+    }
 
-    const skip  = (Number(page) - 1) * Number(limit);
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    const skip = (pageNum - 1) * limitNum;
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
@@ -490,7 +508,7 @@ router.get('/orders', async (req, res) => {
       PipelineOrder.find(filter)
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(Number(limit))
+        .limit(limitNum)
         .lean(),
     ]);
 
@@ -509,9 +527,9 @@ router.get('/orders', async (req, res) => {
       orders: orders.map(toDeliveryOrder),
       pagination: {
         total,
-        page:       Number(page),
-        limit:      Number(limit),
-        totalPages: Math.ceil(total / Number(limit)),
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(total / limitNum),
       },
       summary: {
         todayTotal,

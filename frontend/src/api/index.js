@@ -1,9 +1,7 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../config/api';
 
-// In production, force the new DigitalOcean API URL to bypass any stale Vercel dashboard environment variables
-const API_URL = import.meta.env.PROD 
-  ? 'https://vybe-backend-93eu.onrender.com/api'
-  : ((import.meta.env.VITE_API_BASE_URL || '').trim() || (import.meta.env.VITE_API_URL || '').trim() || 'http://localhost:5001/api');
+const API_URL = API_BASE_URL;
 
 const api = axios.create({
   baseURL: API_URL,
@@ -198,8 +196,10 @@ export const adminAPI = {
       },
       timeout: 180000, // 3 minutes for product creation with images
       onUploadProgress: (progressEvent) => {
-        const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-        console.log(`Upload progress: ${percentCompleted}%`);
+        if (import.meta.env.DEV && progressEvent.total) {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          console.log(`Upload progress: ${percentCompleted}%`);
+        }
       }
     }).then(res => res.data);
   },
@@ -211,8 +211,10 @@ export const adminAPI = {
       },
       timeout: 180000, // 3 minutes for product update with images
       onUploadProgress: (progressEvent) => {
-        const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-        console.log(`Upload progress: ${percentCompleted}%`);
+        if (import.meta.env.DEV && progressEvent.total) {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          console.log(`Upload progress: ${percentCompleted}%`);
+        }
       }
     }).then(res => res.data);
   },
