@@ -24,7 +24,7 @@ import { protect, authorize } from '../middleware/auth.js';
 import { appendOrderToSheet, updateOrderInSheet } from '../services/googleSheets.js';
 import { sendOrderNotification, sendStatusNotification } from '../services/whatsapp.js';
 import { sendTelegramOrderNotification } from '../utils/telegramNotifier.js';
-import { sendPipelineOrderConfirmation } from '../utils/emailService.js';
+import { sendPipelineOrderConfirmation, sendPipelineStatusUpdate } from '../utils/emailService.js';
 import courierAdapter, { SUPPORTED_COURIERS } from '../services/courier/index.js';
 import { sendCapiPurchase } from '../services/metaCapi.js';
 
@@ -608,6 +608,11 @@ router.patch('/orders/:id/status', async (req, res) => {
     // WhatsApp status notification
     sendStatusNotification(order.toObject(), status);
 
+    // Email status notification (non-blocking, when email provided)
+    sendPipelineStatusUpdate(order.toObject(), { status, note: adminNote }).catch((err) => {
+      console.error('[Email] Status update failed:', err.message);
+    });
+
     return res.json({ success: true, order: toDeliveryOrder(order) });
   } catch (err) {
     console.error('[Pipeline] Status update error:', err);
@@ -660,6 +665,15 @@ router.post('/orders/:id/courier', async (req, res) => {
     });
     sendStatusNotification(order.toObject(), 'Shipped');
 
+    sendPipelineStatusUpdate(order.toObject(), {
+      status: 'Shipped',
+      note: `Dispatched via ${courier}`,
+      trackingNumber: order.trackingId,
+      courier,
+    }).catch((err) => {
+      console.error('[Email] Status update failed:', err.message);
+    });
+
     return res.json({
       success: true,
       order: toDeliveryOrder(order),
@@ -697,6 +711,10 @@ router.post('/orders/update-status', async (req, res) => {
 
     updateOrderInSheet(order.orderId, { status, adminNote });
     sendStatusNotification(order.toObject(), status);
+
+    sendPipelineStatusUpdate(order.toObject(), { status, note: adminNote }).catch((err) => {
+      console.error('[Email] Status update failed:', err.message);
+    });
 
     return res.json({ success: true, order: toDeliveryOrder(order) });
   } catch (err) {
@@ -758,6 +776,15 @@ router.post('/orders/assign-courier', async (req, res) => {
 
     updateOrderInSheet(order.orderId, { courier, trackingId, status: 'Shipped' });
     sendStatusNotification(order.toObject(), 'Shipped');
+
+    sendPipelineStatusUpdate(order.toObject(), {
+      status: 'Shipped',
+      note: `Dispatched via ${courier}`,
+      trackingNumber: order.trackingId,
+      courier,
+    }).catch((err) => {
+      console.error('[Email] Status update failed:', err.message);
+    });
 
     return res.json({
       success: true,

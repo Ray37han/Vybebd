@@ -426,6 +426,8 @@ export const renderOrderStatusUpdate3D = (order = {}, statusUpdate = {}) => {
   const rawStatus = String(statusUpdate.status || 'processing').toLowerCase();
 
   const statusMeta = {
+    pending:    { label: 'Order Received', headline: 'Your order is queued.', step: 0, accent: '#E10600', dark: '#9B0400' },
+    confirmed:  { label: 'Order Confirmed', headline: 'Your order is confirmed.', step: 0, accent: '#E10600', dark: '#9B0400' },
     processing: { label: 'In Production', headline: 'Your order is in production.', step: 1, accent: '#E10600', dark: '#9B0400' },
     printing:   { label: 'Printing Now', headline: 'Your archival print is rolling.', step: 1, accent: '#E10600', dark: '#9B0400' },
     shipped:    { label: 'Dispatched', headline: 'Your order is on the way.', step: 2, accent: '#1D4ED8', dark: '#1E3A8A' },
@@ -434,7 +436,8 @@ export const renderOrderStatusUpdate3D = (order = {}, statusUpdate = {}) => {
     rejected:   { label: 'Revision Needed', headline: 'Your order needs revision.', step: null, accent: '#B91C1C', dark: '#7F1D1D' },
   };
   const meta = statusMeta[rawStatus] || statusMeta.processing;
-  const trackingNumber = String(statusUpdate.trackingNumber || order.trackingNumber || '').trim();
+  const trackingNumber = String(statusUpdate.trackingNumber || order.trackingNumber || order.trackingId || '').trim();
+  const courierName = String(statusUpdate.courier || order.courier || '').trim();
   const note = String(statusUpdate.note || '').trim();
   const trackUrl = `${clientUrl}/my-orders`;
   const waUrl = buildWhatsAppUrl(`Hi VYBE! Checking status of order ${orderNumber}.`);
@@ -442,7 +445,7 @@ export const renderOrderStatusUpdate3D = (order = {}, statusUpdate = {}) => {
   const trackingTicket = trackingNumber
     ? `<div style="margin-bottom:18px;">
          ${renderElevatedCard(`
-           <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:${meta.accent};">COURIER TRACKING TICKET</div>
+           <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:${meta.accent};">COURIER TRACKING TICKET${courierName ? ` · ${escapeHtml(courierName.toUpperCase())}` : ''}</div>
            <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;font-weight:800;color:#111116;letter-spacing:1px;margin-top:6px;">${escapeHtml(trackingNumber)}</div>
            <div style="font-size:12px;color:#52525B;margin-top:4px;">Keep this tracking ID handy when your courier reaches out.</div>
          `, `border-left:4px solid ${meta.accent};`)}
@@ -496,6 +499,7 @@ export const renderOrderStatusUpdate3D = (order = {}, statusUpdate = {}) => {
     `Hi ${customerName},`,
     meta.headline,
     ...(note ? [`Note: ${note}`] : []),
+    ...(courierName ? [`Courier: ${courierName}`] : []),
     ...(trackingNumber ? [`Tracking Number: ${trackingNumber}`] : []),
     ``,
     `Track your order: ${trackUrl}`,

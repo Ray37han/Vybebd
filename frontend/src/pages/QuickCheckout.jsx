@@ -275,6 +275,7 @@ export default function QuickCheckout() {
         state: {
           orderId: data.orderId,
           customerName: form.customerName,
+          email: form.email.trim(),
           productId: form.productId,
           productName: form.productName,
           products: payload.products,
@@ -361,6 +362,7 @@ export default function QuickCheckout() {
                   onChange={handleChange}
                   error={errors.email}
                   placeholder="you@example.com"
+                  hint="Get instant order confirmation receipt & courier tracking updates"
                   autoComplete="email"
                 />
               </div>

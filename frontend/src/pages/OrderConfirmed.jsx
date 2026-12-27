@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { LuCheck, LuCopy, LuArrowRight } from 'react-icons/lu';
+import { LuCheck, LuCopy, LuArrowRight, LuMail } from 'react-icons/lu';
 import { FaWhatsapp } from 'react-icons/fa';
 import { trackPurchase } from '../utils/metaPixel';
 import { useMotionSafe } from '../motion';
@@ -99,7 +99,7 @@ export default function OrderConfirmed() {
 
   if (!state?.orderId) return null;
 
-  const { orderId, customerName, productName, quantity, total, paymentMethod } = state;
+  const { orderId, customerName, email, productName, quantity, total, paymentMethod } = state;
 
   const copyId = async () => {
     try {
@@ -165,6 +165,15 @@ export default function OrderConfirmed() {
               <span>{copied ? 'Copied' : 'Copy ID'}</span>
             </button>
           </div>
+
+          {email && (
+            <div className="px-4 py-3 bg-canvas border border-subtle flex items-center gap-2.5 mb-6 font-mono text-xs text-ink-secondary">
+              <LuMail className="w-4 h-4 text-status-success shrink-0" aria-hidden="true" />
+              <span>
+                Confirmation receipt sent to <span className="text-ink font-semibold">{email}</span> (from confirmation@vybe.bd)
+              </span>
+            </div>
+          )}
 
           {/* Stepper */}
           <div className="mb-8">

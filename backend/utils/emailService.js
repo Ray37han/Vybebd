@@ -161,16 +161,25 @@ const normalizeOrderForEmail = (order = {}, kind = 'auto') => {
 const buildOrderConfirmationEmail = (order, kind = 'auto') =>
   renderOrderConfirmation3D(normalizeOrderForEmail(order, kind));
 
-// Send email wrapper function
+// Send email wrapper function (supports positional or single-object signature)
 const sendEmailWrapper = async (to, subject, html, options = {}) => {
   try {
+    let recipient = to;
+    let subj = subject;
+    let body = html;
+    let opts = options;
+
+    if (to && typeof to === 'object' && !Array.isArray(to)) {
+      ({ to: recipient, subject: subj, html: body, ...opts } = to);
+    }
+
     const result = await sendEmail({
-      from: options.from || CONFIRMATION_FROM,
-      replyTo: options.replyTo || SUPPORT_EMAIL,
-      to,
-      subject,
-      html,
-      ...(options.text ? { text: options.text } : {}),
+      from: opts.from || CONFIRMATION_FROM,
+      replyTo: opts.replyTo || SUPPORT_EMAIL,
+      to: recipient,
+      subject: subj,
+      html: body,
+      ...(opts.text ? { text: opts.text } : {}),
     });
 
     if (result.success) {
@@ -226,6 +235,14 @@ const sendPipelineOrderConfirmation = async (order) => {
   });
 };
 
+const sendPipelineStatusUpdate = async (order, statusUpdate) => {
+  const recipient = String(order?.email || '').trim();
+  if (!recipient) {
+    return { success: false, skipped: true };
+  }
+  return sendOrderStatusUpdate(order, recipient, statusUpdate);
+};
+
 export {
   buildOrderConfirmationEmail,
   sendOrderConfirmation,
@@ -233,4 +250,5 @@ export {
   sendEmailWrapper as sendEmail,
   sendCustomOrderRejectionEmail,
   sendPipelineOrderConfirmation,
+  sendPipelineStatusUpdate,
 };

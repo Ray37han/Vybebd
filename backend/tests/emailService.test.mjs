@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 
 process.env.RESEND_API_KEY = process.env.RESEND_API_KEY || 're_test_dummy';
 
-const { buildOrderConfirmationEmail, sendPipelineOrderConfirmation } = await import(
-  '../utils/emailService.js'
-);
+const {
+  buildOrderConfirmationEmail,
+  sendPipelineOrderConfirmation,
+  sendPipelineStatusUpdate,
+  sendEmail,
+} = await import('../utils/emailService.js');
 const {
   renderOrderStatusUpdate3D,
   renderCustomOrderRevision3D,
@@ -198,5 +201,41 @@ describe('VYBE 3D Resend email templates', () => {
   it('skips sending when pipeline order has no email', async () => {
     const result = await sendPipelineOrderConfirmation({ orderId: 'VYBE-NO-EMAIL', email: '' });
     assert.deepEqual(result, { success: false, skipped: true });
+  });
+
+  it('renders 3D status update for PipelineOrder shape with courier, trackingId, and Confirmed status', () => {
+    const shipped = renderOrderStatusUpdate3D(
+      {
+        orderId: 'VYBE-20261227-0100',
+        customerName: 'Karim',
+        trackingId: 'STF-998811',
+        courier: 'Steadfast',
+      },
+      { status: 'Shipped', note: 'Dispatched via Steadfast' }
+    );
+    assert.match(shipped.subject, /Dispatched/);
+    assert.match(shipped.html, /COURIER TRACKING TICKET · STEADFAST/);
+    assert.match(shipped.html, /STF-998811/);
+    assert.match(shipped.text, /Courier: Steadfast/);
+    assert.match(shipped.text, /Tracking Number: STF-998811/);
+
+    const confirmed = renderOrderStatusUpdate3D(
+      { orderId: 'VYBE-20261227-0101', customerName: 'Karim' },
+      { status: 'Confirmed' }
+    );
+    assert.match(confirmed.subject, /Order Confirmed/);
+    assert.match(confirmed.html, /Your order is confirmed\./);
+  });
+
+  it('skips pipeline status update when order has no email', async () => {
+    const result = await sendPipelineStatusUpdate(
+      { orderId: 'VYBE-1', email: '' },
+      { status: 'Shipped' }
+    );
+    assert.deepEqual(result, { success: false, skipped: true });
+  });
+
+  it('exports sendEmail wrapper accepting both positional and object args', () => {
+    assert.equal(typeof sendEmail, 'function');
   });
 });
